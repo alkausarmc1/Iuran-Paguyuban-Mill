@@ -2,7 +2,7 @@
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Iuran Paguyuban Mill</title>
-<meta name="theme-color" content="#12915a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Iuran Mill">
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#12915a"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Iuran Mill">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🍃%3C/text%3E%3C/svg%3E">
 <style>
 :root{--bg:#f5f7f4;--card:#fff;--tx:#1c2420;--mu:#66736b;--ln:#dfe5df;--ac:#2d7a4b;--acb:#e0f1e6;--rd:#b83a2c;--rdb:#fae8e5;--hd:#edf1ec;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -435,4 +435,5 @@ function cek(){
    return'<div class="panel"><div class="rw" style="margin:0;justify-content:space-between"><div><b>'+esc(m.nama)+'</b><div class="s">'+esc(m.blok)+'</div></div><span class="pill'+(ok?' ok2':'')+'">'+(ok?'Lunas '+lab(CUR):'Belum bayar '+lab(CUR))+'</span></div><div class="cards" style="margin:12px 0 0"><div class="card"><b>'+(last>=0?lab(last):'-')+'</b><span>Dibayar sampai</span></div><div class="card" style="--c:'+(n?'var(--rd)':'var(--ac)')+'"><b>'+(n?n+' bulan':'Tidak ada')+'</b><span>Tunggakan'+(n?' · '+rp(n*FEE):'')+'</span></div><div class="card" style="--c:var(--bl)"><b>'+rp(m.paid.length*FEE)+'</b><span>Total iuran dibayar</span></div></div></div>'}).join(''):'<div class="empty">Tidak ditemukan. Coba ketik nama atau blok lain.</div>'};
  const qi=$('#qc');qi.oninput=()=>{qc=qi.value;go()};go();
 }
+if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 </script></body></html>
