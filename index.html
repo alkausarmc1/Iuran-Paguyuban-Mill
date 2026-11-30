@@ -131,7 +131,7 @@ function render(){
  document.querySelectorAll('[data-t]').forEach(b=>b.onclick=()=>{tab=b.dataset.t;render()});
  const v=$('#v');
  if(!auth){v.innerHTML='<div class="empty">Konfigurasi Firebase belum diisi. Buka index.html dan isi FIREBASE_CONFIG.</div>';return}
- if(!user&&tab=='login'){v.innerHTML='<div class="f" style="margin:20px auto"><b>Masuk</b><label>Email<input id="le" type="email" autocomplete="username"></label><label>Password<input id="lp" type="password" autocomplete="current-password"></label><button class="btn" id="lb">Masuk</button></div>';const go=()=>auth.signInWithEmailAndPassword($('#le').value.trim(),$('#lp').value).catch(()=>toast('Email atau password salah'));$('#lb').onclick=go;$('#lp').onkeydown=e=>{if(e.key=='Enter')go()};return}
+ if(!user&&tab=='login'){v.innerHTML='<div class="f" style="margin:12px auto"><b>Masuk Pengurus</b><label>Email<input id="le" type="email" placeholder="nama@email.com" autocomplete="username"></label><label>Password<input id="lp" type="password" placeholder="••••••••" autocomplete="current-password"></label><button class="btn" id="lb">Masuk</button></div>';const go=()=>auth.signInWithEmailAndPassword($('#le').value.trim(),$('#lp').value).catch(()=>toast('Email atau password salah'));$('#lb').onclick=go;$('#lp').onkeydown=e=>{if(e.key=='Enter')go()};return}
  if(!ready){v.innerHTML='<div class="empty">Memuat data…</div>';return}
  if(!D){if(!user){v.innerHTML='<div class="empty">Data rekap belum tersedia.'+(err?' ('+esc(err)+')':'')+'</div>';return}v.innerHTML='<div class="empty"><p>Belum ada data online. Impor data-awal.json (cukup sekali).</p><button class="btn" id="e1">Impor data awal (.json)</button> <button class="chip" id="e2">Mulai dari kosong</button></div>';$('#e1').onclick=()=>$('#fl').click();$('#e2').onclick=()=>save({members:[],log:[],exp:[]});return}
  if(!user)tab='rekap';({rekap,input,kas,agt})[tab]();
@@ -179,34 +179,103 @@ function input(){
  const mem=D.members,m=mem.find(x=>x.id==sel);
  const mx=Math.max(CUR,...mem.flatMap(x=>x.paid));
  if(m&&start===null)start=m.paid.length?Math.max(...m.paid)+1:CUR;
- const n=Math.round(+amt/FEE),okAmt=amt!==''&&+amt>0&&+amt%FEE===0;
- let pv='Pilih nama dan isi total uang yang dibayar.',bad=false,months=[];
- if(m&&amt!==''){
-  if(!okAmt){pv='Total harus kelipatan Rp 10.000 (contoh 50000 = 5 bulan).';bad=true}
-  else{months=plan(m,n,start);pv='<b>'+rp(+amt)+' = '+n+' bulan</b><br>'+(n>1?lab(months[0])+' – '+lab(months[n-1]):lab(months[0]))}
+ const initStr=m?m.nama.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase():'';
+ const lastPaid=m&&m.paid.length?lab(Math.max(...m.paid)):'Belum ada';
+ const isPaidCur=m&&m.paid.includes(CUR);
+
+ let h='<div class="f"><b>Catat Pembayaran Iuran</b>';
+ h+='<div class="ac-wrap"><label>Cari Nama atau Blok Penghuni'+
+ '<div class="ac-input-box"><span class="ac-ico">🔍</span>'+
+ '<input id="nm" autocomplete="off" placeholder="Ketik nama atau blok (misal: C4)…" value="'+(m?esc(m.nama+' ('+m.blok+')'):'')+'" '+(canW?'':'disabled')+'>'+
+ (m&&canW?'<button type="button" class="ac-clr" id="nm-clr" title="Ganti penghuni">×</button>':'')+
+ '</div></label><div class="ac-drop" id="nm-drop"></div></div>';
+
+ if(m){
+  h+='<div class="mem-card"><div class="mem-av">'+esc(initStr)+'</div>'+
+  '<div class="mem-info"><b>'+esc(m.nama)+' · Blok '+esc(m.blok)+'</b>'+
+  '<span>'+(GN[m.g]||'')+' · Terakhir bayar: <strong>'+lastPaid+'</strong> ('+m.paid.length+' bln)</span></div>'+
+  '<span class="mem-pill '+(isPaidCur?'ok':'due')+'">'+(isPaidCur?'Lunas '+lab(CUR):'Belum '+lab(CUR))+'</span></div>';
  }
- let h='<div class="f"><label>Nama<input id="nm" list="dl" placeholder="Ketik / pilih nama…" value="'+(m?esc(m.nama+' ('+m.blok+')'):'')+'" '+(canW?'':'disabled')+'></label>'+
- '<datalist id="dl">'+mem.map(x=>'<option value="'+esc(x.nama+' ('+x.blok+')')+'">').join('')+'</datalist>'+
- '<label>Total uang dibayar (Rp)<input id="am" type="number" inputmode="numeric" step="10000" min="0" placeholder="contoh: 50000" value="'+esc(amt)+'" '+(canW?'':'disabled')+'></label>'+
- '<div class="chips">'+[1,3,6,12].map(k=>'<button class="chip" data-a="'+k*FEE+'">'+k+' bln · '+(k*10)+'k</button>').join('')+'</div>'+
- '<label>Mulai dari bulan<select id="st">'+Array.from({length:mx+25},(_,i)=>'<option value="'+i+'"'+(i===start?' selected':'')+'>'+lab(i)+'</option>').join('')+'</select></label>'+
- '<div class="pv'+(bad?' err':'')+'">'+pv+'</div>'+
- '<button class="btn" id="sv" '+(canW&&m&&okAmt?'':'disabled')+'>Simpan iuran</button>'+
- (canW?'':'<p class="s">Kamu hanya bisa melihat. Minta akses edit ke pemilik halaman untuk input iuran.</p>')+'</div>';
- h+='<details style="max-width:560px"><summary>+ Tambah anggota baru</summary><div class="f" style="margin-top:8px"><label>Nama<input id="nn"></label><label>Blok / kode<input id="nb" placeholder="contoh: C4"></label><label>Kelompok<select id="ng">'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><button class="btn" id="na" '+(canW?'':'disabled')+'>Tambah</button></div></details>';
+
+ h+='<label>Total Uang Dibayar'+
+ '<div class="money-box"><span class="money-pre">Rp</span>'+
+ '<input id="am" type="number" inputmode="numeric" step="10000" min="0" placeholder="50000" value="'+esc(amt)+'" '+(canW?'':'disabled')+'>'+
+ '</div></label>';
+
+ h+='<div class="pkg-grid">'+[1,3,6,12].map(k=>'<button type="button" class="pkg-btn'+(+amt===k*FEE?' on':'')+'" data-a="'+k*FEE+'" '+(canW?'':'disabled')+'><b>'+k+' Bulan</b><span>Rp '+(k*10)+'rb</span></button>').join('')+'</div>';
+
+ h+='<label>Mulai Dari Bulan<select id="st" '+(canW?'':'disabled')+'>'+Array.from({length:mx+25},(_,i)=>'<option value="'+i+'"'+(i===start?' selected':'')+'>'+lab(i)+'</option>').join('')+'</select></label>';
+ h+='<div id="pv-box" class="pv"></div>';
+ h+='<button class="btn" id="sv" disabled>Simpan Iuran</button>';
+ if(!canW)h+='<p class="s">Kamu hanya bisa melihat. Minta akses edit ke pemilik halaman untuk input iuran.</p>';
+ h+='</div>';
+
+ h+='<details style="max-width:560px"><summary>+ Tambah anggota baru</summary><div class="f"><label>Nama Lengkap<input id="nn" placeholder="Contoh: Budi Santoso"></label><label>Blok / Nomor Rumah<input id="nb" placeholder="Contoh: C4"></label><label>Kelompok<select id="ng">'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><button class="btn" id="na" '+(canW?'':'disabled')+'>Simpan Anggota Baru</button></div></details>';
+
  const lg=(D.log||[]).slice().reverse().slice(0,12);
- h+='<div class="log"><b>Riwayat input terakhir</b>'+(lg.map(l=>'<div><span>'+esc(l.nama)+' · '+rp(l.total)+'<br><span class="s">'+lab(l.months[0])+(l.months.length>1?' – '+lab(l.months[l.months.length-1]):'')+'</span></span>'+(canW?'<button class="lnk" data-u="'+l.t+'">Batalkan</button>':'')+'</div>').join('')||'<p class="s">Belum ada input.</p>')+'</div>';
+ h+='<div class="log"><b>Riwayat Input Terakhir</b>'+(lg.map(l=>'<div><span><strong>'+esc(l.nama)+'</strong> · '+rp(l.total)+'<br><span class="s">Periode: '+lab(l.months[0])+(l.months.length>1?' – '+lab(l.months[l.months.length-1]):'')+' ('+l.months.length+' bln)</span></span>'+(canW?'<button class="lnk" data-u="'+l.t+'">Batalkan</button>':'')+'</div>').join('')||'<p class="s">Belum ada input tercatat.</p>')+'</div>';
+
  $('#v').innerHTML=h;
- const re=()=>{const p=document.activeElement.id;input();const e=$('#'+p);if(e){e.focus();if(e.setSelectionRange&&e.type!='number')try{e.setSelectionRange(e.value.length,e.value.length)}catch(_){}}};
- $('#nm').oninput=e=>{const f=mem.find(x=>x.nama+' ('+x.blok+')'==e.target.value);if(f){sel=f.id;start=null;re()}else if(sel){sel='';start=null}};
- $('#am').oninput=e=>{amt=e.target.value;re()};
- $('#st').onchange=e=>{start=+e.target.value;re()};
- document.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{amt=x.dataset.a;input()});
+
+ const updatePv=()=>{
+  const n=Math.round(+amt/FEE),okAmt=amt!==''&&+amt>0&&+amt%FEE===0;
+  const pvEl=$('#pv-box'),svEl=$('#sv');
+  document.querySelectorAll('[data-a]').forEach(b=>b.classList.toggle('on',+amt===+b.dataset.a));
+  if(!m||amt===''){
+   pvEl.className='pv';
+   pvEl.innerHTML='Pilih nama penghuni dan masukkan nominal kelipatan <b>Rp 10.000</b> untuk melihat rincian bulan.';
+   svEl.disabled=true;
+   return;
+  }
+  if(!okAmt){
+   pvEl.className='pv err';
+   pvEl.innerHTML='⚠ Nominal harus kelipatan <b>Rp 10.000</b> (contoh: 10000, 30000, 50000).';
+   svEl.disabled=true;
+   return;
+  }
+  const months=plan(m,n,start);
+  pvEl.className='pv valid';
+  pvEl.innerHTML='<div class="pv-head"><span class="pv-tag">✓ Siap Disimpan</span><b>'+rp(+amt)+' ('+n+' Bulan)</b></div>'+
+  '<div class="pv-range">📅 '+(n>1?lab(months[0])+' &rarr; '+lab(months[n-1]):lab(months[0]))+'</div>';
+  svEl.disabled=!canW;
+ };
+ updatePv();
+
+ const nmIn=$('#nm'),drop=$('#nm-drop');
+ const showDrop=(kw)=>{
+  const term=kw.trim().toLowerCase();
+  const list=mem.filter(x=>!term||(x.nama+' '+x.blok+' '+(GN[x.g]||'')).toLowerCase().includes(term)).slice(0,12);
+  if(!list.length){drop.innerHTML='<div class="s" style="padding:10px 12px">Penghuni tidak ditemukan. Tambah lewat menu di bawah.</div>';drop.classList.add('open');return}
+  drop.innerHTML=list.map(x=>{
+   const lp=x.paid.length?'Lunas s.d. '+lab(Math.max(...x.paid)):'Belum bayar';
+   return '<button type="button" class="ac-item'+(x.id==sel?' sel':'')+'" data-pick="'+x.id+'">'+
+   '<div><div class="ac-item-name">'+esc(x.nama)+'</div><div class="ac-item-sub">'+(GN[x.g]||'')+' · '+lp+'</div></div>'+
+   '<span class="ac-badge">'+esc(x.blok)+'</span></button>';
+  }).join('');
+  drop.classList.add('open');
+  drop.querySelectorAll('[data-pick]').forEach(btn=>{
+   btn.onmousedown=e=>{e.preventDefault();sel=btn.dataset.pick;start=null;input();setTimeout(()=>$('#am')&&$('#am').focus(),30)};
+  });
+ };
+ nmIn.onfocus=()=>{if(!m)showDrop(nmIn.value)};
+ nmIn.oninput=e=>{
+  const val=e.target.value;
+  if(m&&val!==m.nama+' ('+m.blok+')'){sel='';start=null}
+  showDrop(val);
+  updatePv();
+ };
+ nmIn.onblur=()=>setTimeout(()=>drop.classList.remove('open'),160);
+ if($('#nm-clr'))$('#nm-clr').onclick=()=>{sel='';start=null;input();setTimeout(()=>$('#nm')&&$('#nm').focus(),30)};
+
+ $('#am').oninput=e=>{amt=e.target.value;updatePv()};
+ $('#st').onchange=e=>{start=+e.target.value;updatePv()};
+ document.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{amt=x.dataset.a;$('#am').value=amt;updatePv()});
+
  $('#sv').onclick=()=>{
-  const nd=structuredClone(D),t=nd.members.find(x=>x.id==sel),ps=plan(t,n,start);
+  const n=Math.round(+amt/FEE),nd=structuredClone(D),t=nd.members.find(x=>x.id==sel),ps=plan(t,n,start);
   t.paid=[...t.paid,...ps].sort((x,y)=>x-y);
   nd.log=[...(nd.log||[]),{t:Date.now(),id:t.id,nama:t.nama,total:+amt,months:ps}];
-  amt='';start=null;save(nd);toast('Tersimpan: '+t.nama+' '+ps.length+' bulan');
+  amt='';start=null;save(nd);toast('Tersimpan: '+t.nama+' ('+ps.length+' bulan)');
  };
  $('#na').onclick=()=>{
   const nama=$('#nn').value.trim(),blok=$('#nb').value.trim().toUpperCase();if(!nama){toast('Isi nama dulu');return}
@@ -247,12 +316,12 @@ function kas(){
  const E=ex(),aw=D.awal||0,rows=sal(),mk=kmasuk(),kl=E.reduce((s,e)=>s+e.total,0),sisa=rows.length?rows[rows.length-1][3]:aw;
  const td=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10),dis=canW?'':' disabled';
  let h='<div class="cards">'+[['Total uang masuk (semua)',mk],['Total uang keluar (semua)',rows.reduce((s,r)=>s+r[2],0)]].map(([n,v])=>'<div class="card"><b>'+rp(v)+'</b><span>'+n+'</span></div>').join('')+'<div class="card"><b style="color:var(--'+(sisa<0?'rd':'ac')+')">'+rp(sisa)+'</b><span>Uang tersedia</span></div></div>';
- h+='<div class="f"><b>Input pengeluaran</b><label>Tanggal<input id="ed" type="date" value="'+td+'"'+dis+'></label><label>Item keperluan<input id="ei" placeholder="contoh: beli galon, konsumsi 17-an…"'+dis+'></label><label>Total uang keluar (Rp)<input id="et" type="number" inputmode="numeric" min="0" placeholder="contoh: 150000"'+dis+'></label><button class="btn" id="es"'+dis+'>Simpan pengeluaran</button></div>';
+ h+='<div class="f"><b>Catat Pengeluaran Kas</b><label>Tanggal<input id="ed" type="date" value="'+td+'"'+dis+'></label><label>Item Keperluan<input id="ei" placeholder="Contoh: Beli galon, konsumsi 17-an…"'+dis+'></label><label>Total Uang Keluar<div class="money-box"><span class="money-pre">Rp</span><input id="et" type="number" inputmode="numeric" min="0" placeholder="150000"'+dis+'></div></label><button class="btn" id="es"'+dis+'>Simpan Pengeluaran</button></div>';
  h+='<button class="btn dl" id="dl">⬇ Unduh Rekap (Excel)</button><h3>Rincian pengeluaran</h3>';
  const L=E.slice().sort((a,b)=>a.tgl<b.tgl?1:-1);
  h+='<div class="wrap"><table><thead><tr><th>Tanggal</th><th>Item keperluan</th><th>Total</th><th></th></tr></thead><tbody>'+(L.map(e=>'<tr><td>'+e.tgl.split('-').reverse().join('/')+'</td><td style="text-align:left">'+esc(e.item)+'</td><td>'+rp(e.total)+'</td><td>'+(canW?'<button class="lnk" data-x="'+e.t+'">Hapus</button>':'')+'</td></tr>').join('')||'<tr><td colspan="4" class="empty">Belum ada pengeluaran</td></tr>')+'</tbody><tfoot><tr><td></td><td style="text-align:left">Total keluar</td><td>'+rp(kl)+'</td><td></td></tr></tfoot></table></div>';
  h+='<h3>Rekap per bulan</h3><div class="wrap"><table><thead><tr><th>Bulan</th><th>Masuk</th><th>Keluar</th><th>Saldo akhir</th></tr></thead><tbody>'+rows.map(r=>'<tr><td style="text-align:left">'+r[0]+'</td><td>'+rp(r[1])+'</td><td>'+(r[2]?rp(r[2]):'-')+'</td><td><b>'+rp(r[3])+'</b></td></tr>').join('')+'</tbody></table></div>';
- h+=lama()+'<p class="s">Uang masuk dan keluar = rekap Excel lama (Okt 2025 – Okt 2026) ditambah semua input baru. Uang sisa = total masuk − total keluar.</p>'+((D.lama||[]).length?'':'<div class="f"><label>Saldo awal (Rp)<input id="aw" type="number" value="'+aw+'"'+dis+'></label><button class="btn" id="sa"'+dis+'>Ubah saldo awal</button></div>');
+ h+=lama()+'<p class="s">Uang masuk dan keluar = rekap Excel lama (Okt 2025 – Okt 2026) ditambah semua input baru. Uang sisa = total masuk − total keluar.</p>'+((D.lama||[]).length?'':'<div class="f"><label>Saldo Awal<div class="money-box"><span class="money-pre">Rp</span><input id="aw" type="number" value="'+aw+'"'+dis+'></div></label><button class="btn" id="sa"'+dis+'>Ubah Saldo Awal</button></div>');
  $('#v').innerHTML=h;$('#dl').onclick=unduh;$('#il').onclick=()=>$('#fl2').click();$('#fl2').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=norm(JSON.parse(r.result));if(!Array.isArray(o.lama))throw 0;const nd=structuredClone(D);nd.lama=o.lama;nd.awal=+o.awal||0;save(nd)}catch(_){toast('File tidak valid')}};r.readAsText(f);e.target.value=''};
  $('#es').onclick=()=>{const it=$('#ei').value.trim(),tt=Math.round(+$('#et').value),tg=$('#ed').value;if(!it||!(tt>0)||!tg){toast('Lengkapi tanggal, item, dan total');return}const nd=structuredClone(D);nd.exp=[...(nd.exp||[]),{t:Date.now(),tgl:tg,item:it,total:tt}];save(nd);toast('Pengeluaran tersimpan')};
  if($('#sa'))$('#sa').onclick=()=>{const nd=structuredClone(D);nd.awal=Math.round(+$('#aw').value)||0;save(nd);toast('Saldo awal diubah')};
@@ -261,7 +330,7 @@ function kas(){
 function panel(){
  const m=D.members.find(x=>x.id==aid);if(!m)return '';
  const mx=Math.max(38,...m.paid),ot=D.members.filter(x=>x.id!=m.id);
- return '<div class="f" style="max-width:none;margin-bottom:14px"><b>Iuran: '+esc(m.nama)+' ('+esc(m.blok)+') · '+m.paid.length+' bulan · '+rp(m.paid.length*FEE)+'</b><p class="s" style="margin:0">Klik bulan untuk menandai sudah atau belum bayar (hijau = sudah). Perubahan langsung tersimpan.</p><div class="chips">'+Array.from({length:mx+1},(_,i)=>'<button class="chip'+(m.paid.includes(i)?' on':'')+'" data-mo="'+i+'">'+lab(i)+'</button>').join('')+'</div><label>Pindahkan semua iuran ke penghuni lain<select id="mv"><option value="">— pilih penghuni tujuan —</option>'+ot.map(x=>'<option value="'+x.id+'">'+esc(x.nama)+' ('+esc(x.blok)+')</option>').join('')+'</select></label><label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" id="mvd" style="width:auto"> Hapus penghuni asal setelah dipindah</label><div style="display:flex;gap:8px"><button class="btn" id="mvb">Pindahkan iuran</button><button class="chip" id="cl">Tutup</button></div></div>'}
+ return '<div class="f" style="max-width:none;margin-bottom:14px"><b>Atur Iuran: '+esc(m.nama)+' ('+esc(m.blok)+') · '+m.paid.length+' bulan · '+rp(m.paid.length*FEE)+'</b><p class="s" style="margin:0">Klik bulan untuk menandai sudah atau belum bayar (hijau = sudah). Perubahan langsung tersimpan.</p><div class="chips">'+Array.from({length:mx+1},(_,i)=>'<button class="chip'+(m.paid.includes(i)?' on':'')+'" data-mo="'+i+'">'+lab(i)+'</button>').join('')+'</div><label>Pindahkan semua iuran ke penghuni lain<select id="mv"><option value="">— pilih penghuni tujuan —</option>'+ot.map(x=>'<option value="'+x.id+'">'+esc(x.nama)+' ('+esc(x.blok)+')</option>').join('')+'</select></label><label style="font-weight:500;flex-direction:row;gap:8px;align-items:center"><input type="checkbox" id="mvd" style="width:auto"> Hapus penghuni asal setelah dipindah</label><div style="display:flex;gap:8px"><button class="btn" id="mvb">Pindahkan Iuran</button><button class="chip" id="cl">Tutup</button></div></div>'}
 function agt(){
  const dis=canW?'':' disabled';
  const h=panel()+'<p class="s">Ubah nama penghuni atau blok/rumah di sini, atau tekan Atur iuran untuk mengubah bulan yang sudah dibayar dan memindahkan iuran ke penghuni lain. Perubahan tersimpan otomatis setelah selesai mengetik. Anggota baru ditambah lewat tab Input Iuran.</p><div class="wrap"><table><thead><tr><th>Nama penghuni</th><th>Blok / rumah</th><th>Kelompok</th><th>Status</th><th>Iuran</th><th></th></tr></thead><tbody>'+D.members.map(m=>'<tr><td><input data-i="'+m.id+'" data-f="nama" value="'+esc(m.nama)+'"'+dis+'></td><td><input data-i="'+m.id+'" data-f="blok" value="'+esc(m.blok)+'"'+dis+'></td><td><select data-i="'+m.id+'" data-f="g"'+dis+'>'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'"'+(m.g==k?' selected':'')+'>'+v+'</option>').join('')+'</select></td><td><input data-i="'+m.id+'" data-f="st" placeholder="aktif" value="'+esc(m.st)+'"'+dis+'></td><td><button class="chip" data-ai="'+m.id+'">Atur iuran ('+m.paid.length+')</button></td><td>'+(canW?'<button class="lnk" data-d="'+m.id+'">Hapus</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
@@ -288,7 +357,6 @@ async function unduh(){
  const S=[['Bulan','Masuk','Keluar','Saldo akhir'],['Saldo awal','','',aw],...rows.map(r=>r.slice(0,4)),[],['Total uang masuk',kmasuk()],['Total uang keluar',rows.reduce((s,r)=>s+r[2],0)],['Uang tersedia',rows.length?rows[rows.length-1][3]:aw]];
  const d=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10),csv=a=>'\ufeff'+a.map(r=>r.map(c=>'"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
  try{
-  
   try{
    if(!window.XLSX)throw{code:'rejected_extension'};
    const wb=XLSX.utils.book_new();[['Rekap Iuran',R],...(user?[['Pengeluaran',P],['Saldo',S],['Rekap Lama',[['Bulan','Masuk','Keluar','Saldo akhir'],...norm({lama:D.lama||[]}).lama.map(r=>[r.b,r.m,r.k,r.s])]]]:[])].forEach(([n,a])=>XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(a),n));
