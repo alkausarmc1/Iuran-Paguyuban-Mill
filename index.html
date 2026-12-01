@@ -152,12 +152,45 @@ textarea{padding:9px 10px;border:1px solid var(--ln);border-radius:9px;backgroun
 /* ===== Fitur tambahan ===== */
 .wrap{overflow:auto;max-height:75vh}.wrap th{position:sticky;top:0;z-index:2;background:var(--hd)}
 .wrap td.n,.wrap th.n{position:sticky;left:0;z-index:1;background:var(--card)}.wrap th.n{z-index:3;background:var(--hd)}
-html.big main{zoom:1.18}#bf+.theme{margin-top:0}
+html.big main{zoom:1.18}#bf+#ba+.theme{margin-top:0}
 .empty::before{content:"🌿";display:block;font-size:30px;margin-bottom:6px}.empty:has(.spin)::before{content:none}
 #ud{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(132px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--card);box-shadow:0 6px 20px rgba(0,0,0,.25);font-weight:700}
 @media(min-width:900px){#ud{bottom:70px}}
 #prt{display:none}
 @media print{body>*:not(#prt){display:none!important}body::before{display:none!important}body{background:#fff!important;padding:0!important}#prt{display:block;color:#000;background:#fff}#prt pre{font:14px/1.6 system-ui,sans-serif;white-space:pre-wrap}}
+/* ===== Motion graphic ===== */
+@property --pp{syntax:'<number>';inherits:false;initial-value:0}
+@keyframes rise{from{opacity:0;transform:translateY(20px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes grow{from{transform:scaleY(0)}}
+@keyframes fillw{from{transform:scaleX(0)}}
+@keyframes ringp{from{--pp:0}}
+@keyframes revealx{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes pop{0%{transform:scale(.3);opacity:0}70%{transform:scale(1.25)}100%{transform:scale(1);opacity:1}}
+@keyframes slidein{from{opacity:0;translate:-20px 0}}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(217,74,58,.55)}70%{box-shadow:0 0 0 9px rgba(217,74,58,0)}100%{box-shadow:0 0 0 0 rgba(217,74,58,0)}}
+@keyframes floaty{50%{translate:0 -3px;rotate:-5deg}}
+@keyframes sheen{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+@keyframes fall{0%{transform:translate(0,-12px) rotate(0);opacity:0}12%{opacity:.55}100%{transform:translate(34px,90px) rotate(340deg);opacity:0}}
+@keyframes toastin{from{opacity:0;translate:0 16px}}
+#v.enter>*{animation:rise .6s calc(var(--i,0)*70ms) cubic-bezier(.2,.8,.2,1) both}
+#v.enter>.cards{animation:none}
+#v.enter .cards>.card{animation:rise .6s calc(var(--j,0)*70ms + 60ms) cubic-bezier(.2,.8,.2,1) both}
+#v.enter .pair i{animation:grow .9s calc(var(--k,0)*45ms + .25s) cubic-bezier(.2,.9,.25,1) both;transform-origin:bottom}
+#v.enter .hb .tr i{animation:fillw .9s calc(var(--m,0)*90ms + .3s) cubic-bezier(.2,.9,.25,1) both;transform-origin:left}
+.ring{--pp:var(--p);background:conic-gradient(var(--ac) calc(var(--pp)*1%),var(--rdb) 0)}
+#v.enter .ring{animation:ringp 1.3s .3s cubic-bezier(.2,.9,.25,1) both}
+#v.enter svg{animation:revealx 1.5s .4s cubic-bezier(.3,.7,.2,1) both}
+#v.enter td.ok{animation:pop .45s both}#v.enter td.ok:nth-child(3n){animation-delay:.12s}#v.enter td.ok:nth-child(3n+1){animation-delay:.24s}
+#sb.pop #nav>*{animation:slidein .4s both}
+#sb>*{flex-shrink:0}#nav{display:flex;flex-direction:column}#nav>*{flex-shrink:0}
+.mi .bd{animation:pulse 2.2s infinite}
+.logo{animation:floaty 4.5s ease-in-out infinite}
+.mi.on{position:relative;overflow:hidden}.mi.on::after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 30%,rgba(255,255,255,.3) 50%,transparent 70%);animation:sheen 3.6s 1s infinite;pointer-events:none}
+.btn:active,.chip:active,.mi:active,.hb2:active{transform:scale(.95)}
+.top{overflow:hidden}.top>div,.top>button{position:relative;z-index:1}
+.lf{position:absolute;top:-6px;left:var(--x);font-size:var(--s);opacity:0;pointer-events:none;font-style:normal;animation:fall var(--t) linear var(--d) infinite}
+#toast{animation:toastin .3s}
+html.noanim *,html.noanim *::before,html.noanim *::after{animation:none!important;transition:none!important}
 </style></head>
 <body>
 <aside id="sb">
@@ -165,6 +198,7 @@ html.big main{zoom:1.18}#bf+.theme{margin-top:0}
  <div class="role"><div class="shd">🛡️</div><div><small>ROLE AKTIF:</small><b id="rl">Pengunjung</b></div></div>
  <nav id="nav"></nav>
  <button class="mi" id="bf" style="margin-top:auto"><span>🔠</span>Huruf besar</button>
+ <button class="mi" id="ba"><span>✨</span>Animasi</button>
  <div class="theme"><button data-th="light">☀️ Terang</button><button data-th="dark">🌙 Malam</button></div>
  <button class="out" id="out">⎋ Keluar</button>
  <div class="ver"><span class="s">Iuran Paguyuban Mill</span></div>
@@ -352,7 +386,7 @@ function stat(){
  h+='<div class="panel"><b>Tren penghuni belum bayar</b><div class="chart" style="margin-top:6px">'+tr.map(x=>'<div class="col"><b class="nv">'+x[1]+'</b><div class="pair" style="height:110px"><i class="out" style="width:22px;height:'+(x[1]/mb*100)+'%"></i></div><span>'+sh(x[0])+'</span></div>').join('')+'</div></div></div>';
  h+='<div class="panel"><b>Penghuni dengan tunggakan terbanyak</b>'+(arr.length?'<div class="wrap" style="margin-top:8px"><table><thead><tr><th class="n">Nama</th><th>Blok</th><th>Bulan menunggak</th><th>Nominal</th></tr></thead><tbody>'+arr.slice(0,10).map(x=>'<tr><td class="n">'+esc(x.m.nama)+(x.nol?'<span class="tg">belum pernah bayar</span>':'')+'</td><td>'+esc(x.m.blok)+'</td><td><span class="pill">'+x.n+' bln</span></td><td><b>'+rp(x.n*FEE)+'</b></td></tr>').join('')+'</tbody></table></div>'+(arr.length>10?'<p class="s">+ '+(arr.length-10)+' penghuni lainnya, lihat tab Iuran per orang.</p>':''):'<p class="s">Tidak ada tunggakan 🎉</p>')+'</div>';
  h+='<div class="panel"><b>Belum bayar '+lab(CUR)+' ('+belum.length+')</b><div class="chips" style="margin-top:8px">'+(belum.map(m=>'<span class="chip">'+esc(m.nama)+' · '+esc(m.blok)+'</span>').join('')||'<span class="s">Semua sudah bayar 🎉</span>')+'</div></div>';
- $('#v').innerHTML=h;bindSubs();document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rng=+b.dataset.r;stat()});cu();
+ $('#v').innerHTML=h;bindSubs();document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rng=+b.dataset.r;stat();animIn()});
 }
 function lama(){return '<h3>Impor data lama</h3><button class="chip" id="il" style="margin:8px 0">Impor rekap saldo lama (.json)</button><input type="file" id="fl2" accept=".json" hidden>'}
 function kas(){
@@ -436,12 +470,12 @@ function navUI(){
  const main=MI.filter(m=>m[3]),adm=MI.filter(m=>!m[3]);
  let h='<div class="gl">MENU UTAMA</div>'+main.map(btn).join('');
  h+=user?'<div class="gl">PENGURUS</div>'+adm.map(btn).join(''):'<div class="gl">AKSES</div><button class="mi'+(tab=='login'?' on':'')+'" data-k="login"><span>🔐</span>Login Pengurus</button>';
- $('#nav').innerHTML=h;
+ $('#nav').innerHTML=h;[...$('#nav').children].forEach((e,i)=>e.style.animationDelay=(i*35)+'ms');
  document.querySelectorAll('#nav .mi').forEach(b=>b.onclick=()=>{const k=b.dataset.k,m=MI.find(x=>x[0]==k);if(m&&m[3]){tab='rekap';sub=k}else tab=k;menu(0);render();scrollTo(0,0)});
  const cm=on(MI[0])?MI[0]:MI.find(on);$('#ttl').textContent=tab=='login'?'Login Pengurus':cm?cm[2]:'Iuran Paguyuban Mill';
  $('#rl').textContent=user?'Pengurus':'Pengunjung';$('#out').style.display=user?'':'none';bkChk();
 }
-function menu(o){$('#sb').classList.toggle('open',!!o);$('#ov').classList.toggle('on',!!o)}
+function menu(o){if(o){$('#sb').classList.add('pop');setTimeout(()=>$('#sb').classList.remove('pop'),900)}$('#sb').classList.toggle('open',!!o);$('#ov').classList.toggle('on',!!o)}
 function theme(t){document.documentElement.dataset.theme=t;document.querySelectorAll('[data-th]').forEach(b=>b.classList.toggle('on',b.dataset.th==t));try{localStorage.setItem('tema',t)}catch(_){}}
 $('#hm').onclick=$('#bm').onclick=()=>menu(1);$('#cx').onclick=$('#ov').onclick=()=>menu(0);$('#out').onclick=()=>{menu(0);auth&&auth.signOut()};
 document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>theme(b.dataset.th));
@@ -450,7 +484,7 @@ let rng=6,qc='',vw=innerWidth<700?'k':'t';
 const nl=e=>e.nota?' <a href="'+esc(e.nota)+'" target="_blank" rel="noopener" title="Lihat nota">🧾</a>':'';
 const wa=x=>{const n=String(x.m.wa||'').replace(/\D/g,'').replace(/^(620|0)/,'62').replace(/^8/,'628'),t='Halo '+x.m.nama+' ('+x.m.blok+'), mengingatkan iuran Paguyuban Mill Rp 10.000 per bulan. Saat ini tercatat tunggakan '+x.n+' bulan (Rp '+(x.n*FEE).toLocaleString('id-ID')+'). Terima kasih 🙏';return'https://wa.me/'+n+'?text='+encodeURIComponent(t)};
 function arN(m){if(m.mulai!=null){let k=0;for(let i=m.mulai;i<=CUR;i++)if(!m.paid.includes(i))k++;return k}const mn=m.paid.length?Math.min(...m.paid):-1;if(mn<0)return CUR+1;let n=0;for(let i=mn+1;i<=CUR;i++)if(!m.paid.includes(i))n++;return n}
-function line(R){if(R.length<2)return'';const v=R.map(r=>r[3]),mn=Math.min(0,...v),mx=Math.max(1,...v),H=110,pt=v.map((y,i)=>[Math.round(i/(v.length-1)*600),Math.round(H-5-(y-mn)/(mx-mn)*(H-10))]);return'<div style="margin-top:14px"><small>Saldo kas (Rp '+v[v.length-1].toLocaleString('id-ID')+')</small><svg viewBox="0 0 600 110" preserveAspectRatio="none" style="width:100%;height:110px"><polyline fill="none" stroke="var(--bl)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="'+pt.map(q=>q.join(',')).join(' ')+'"/></svg></div>'}
+function line(R){if(R.length<2)return'';const v=R.map(r=>r[3]),mn=Math.min(0,...v),mx=Math.max(1,...v),H=110,pt=v.map((y,i)=>[Math.round(i/(v.length-1)*600),Math.round(H-5-(y-mn)/(mx-mn)*(H-10))]);return'<div style="margin-top:14px"><small>Saldo kas (Rp '+v[v.length-1].toLocaleString('id-ID')+')</small><svg viewBox="0 0 600 110" preserveAspectRatio="none" style="width:100%;height:110px"><polygon fill="var(--bl)" opacity=".13" points="0,110 '+pt.map(q=>q.join(',')).join(' ')+' 600,110"/><polyline fill="none" stroke="var(--bl)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="'+pt.map(q=>q.join(',')).join(' ')+'"/></svg></div>'}
 function kartu(ms){if(!ms.length)return'<div class="empty">Tidak ada data</div>';const m6=[];for(let i=CUR-5;i<=CUR;i++)m6.push(i);
  return'<div class="g2">'+ms.map(m=>{const n=arN(m),ok=m.paid.includes(CUR);return'<div class="panel"><div class="rw" style="margin:0;justify-content:space-between;gap:8px"><div><b>'+esc(m.nama)+'</b><div class="s">'+esc(m.blok)+(m.st?' · '+esc(m.st):'')+' · '+rp(m.paid.length*FEE)+'</div></div><span class="pill'+(ok?' ok2':'')+'">'+(ok?'Lunas':(n?'Menunggak '+n+' bln':(m.mulai!=null&&m.mulai>CUR?'Mulai '+lab(m.mulai):'Belum bayar')))+'</span></div><div class="dots">'+m6.map(i=>'<span class="d'+(m.paid.includes(i)?' on':'')+'" title="'+lab(i)+'">'+(m.paid.includes(i)?'✓':'')+'<small>'+lab(i).slice(0,3)+'</small></span>').join('')+'</div></div>'}).join('')+'</div>'}
 function cek(){
@@ -518,9 +552,21 @@ function audOf(o,n){
  return A.slice(-300)}
 function aud(){const A=(D.audit||[]).slice().reverse().slice(0,150);
  $('#v').innerHTML='<div class="panel"><b>🕘 Riwayat perubahan</b><p class="s">Siapa mengubah apa dan kapan (150 terakhir). Perubahan sebelum fitur ini dipasang tidak tercatat.</p>'+(A.length?'<div class="wrap"><table><thead><tr><th class="n">Waktu</th><th>Oleh</th><th>Perubahan</th></tr></thead><tbody>'+A.map(a=>'<tr><td class="n">'+new Date(a.t).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'})+'</td><td>'+esc(a.u||'-')+'</td><td style="text-align:left;white-space:normal">'+esc(a.x)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Belum ada perubahan tercatat.</div>')+'</div>'}
-function cu(){document.querySelectorAll('.cards .card b').forEach(b=>{const t=b.textContent,m=t.match(/[\d.]+/);if(!m)return;const n=+m[0].replace(/\./g,'');if(!(n>=10))return;const pre=t.slice(0,m.index),suf=t.slice(m.index+m[0].length),t0=performance.now(),f=x=>{const p=Math.min(1,(x-t0)/700);b.textContent=pre+Math.round(n*(1-Math.pow(1-p,3))).toLocaleString('id-ID')+suf;if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
+function cu(){if(document.documentElement.classList.contains('noanim'))return;document.querySelectorAll('.cards .card b,.ring b').forEach(b=>{const t=b.textContent,m=t.match(/[\d.]+/);if(!m)return;const n=+m[0].replace(/\./g,'');if(!(n>=10))return;const pre=t.slice(0,m.index),suf=t.slice(m.index+m[0].length),t0=performance.now(),f=x=>{const p=Math.min(1,(x-t0)/700);b.textContent=pre+Math.round(n*(1-Math.pow(1-p,3))).toLocaleString('id-ID')+suf;if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
 {let b=false;try{b=localStorage.getItem('big')=='1'}catch(_){}const ap=v=>{document.documentElement.classList.toggle('big',v);$('#bf').classList.toggle('on',v);try{localStorage.setItem('big',v?'1':'0')}catch(_){}};ap(b);$('#bf').onclick=()=>ap(!document.documentElement.classList.contains('big'))}
 function isA(m){return !m.st&&(m.mulai==null||m.mulai<=CUR)}
 function bil(m,i){return m.mulai==null||i>=m.mulai}
 function startOf(d){const[y,m]=d.split('-').map(Number);return Math.max(0,(y-2025)*12+m-10+1)}
+let enT=null;
+function animIn(){const v=$('#v');if(!v||document.documentElement.classList.contains('noanim'))return;
+ [...v.children].forEach((e,i)=>e.style.setProperty('--i',Math.min(i,9)));
+ v.querySelectorAll('.cards').forEach(c=>[...c.children].forEach((e,j)=>e.style.setProperty('--j',j)));
+ v.querySelectorAll('.chart').forEach(c=>[...c.children].forEach((e,j)=>e.style.setProperty('--k',j)));
+ v.querySelectorAll('.panel').forEach(p=>p.querySelectorAll('.hb').forEach((e,j)=>e.style.setProperty('--m',j)));
+ v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');cu();clearTimeout(enT);enT=setTimeout(()=>v.classList.remove('enter'),2400)}
+{let last='';new MutationObserver(()=>{const k=tab+'|'+sub+'|'+(D?1:0)+'|'+(user?1:0);if(k!==last){last=k;animIn()}}).observe($('#v'),{childList:true})}
+{const t=document.querySelector('.top');if(t)for(let i=0;i<6;i++){const l=document.createElement('i');l.className='lf';l.textContent='🍃';l.style.cssText='--x:'+(8+i*16+Math.random()*8)+'%;--s:'+(11+Math.random()*7)+'px;--t:'+(7+Math.random()*6)+'s;--d:-'+(Math.random()*9)+'s';t.appendChild(l)}}
+{let on=true;try{on=localStorage.getItem('anim')!='0'}catch(_){}try{if(matchMedia('(prefers-reduced-motion:reduce)').matches&&localStorage.getItem('anim')===null)on=false}catch(_){}
+ const ap=v=>{document.documentElement.classList.toggle('noanim',!v);$('#ba').classList.toggle('on',v);try{localStorage.setItem('anim',v?'1':'0')}catch(_){}};ap(on);$('#ba').onclick=()=>{const v=document.documentElement.classList.contains('noanim');ap(v);if(v)animIn()}}
+$('#sb').classList.add('pop');setTimeout(()=>$('#sb').classList.remove('pop'),1200);
 </script></body></html>
