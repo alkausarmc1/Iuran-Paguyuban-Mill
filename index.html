@@ -147,6 +147,8 @@ textarea{padding:9px 10px;border:1px solid var(--ln);border-radius:9px;backgroun
 /* ===== Bar judul halaman: lebih besar di komputer ===== */
 @media(min-width:900px){.top{padding:20px 26px;border-radius:20px;margin-bottom:18px}.top h1{font-size:28px;letter-spacing:-.4px}.top small{font-size:14px;margin-top:2px}}
 @media(min-width:1200px){.top{padding:24px 30px}.top h1{font-size:32px}.top small{font-size:15px}}
+.fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0 12px}
+#pv{min-height:340px;font-size:14px;line-height:1.55}
 </style></head>
 <body>
 <aside id="sb">
@@ -210,7 +212,7 @@ function render(){
  if(!user&&tab=='login'){v.innerHTML='<div class="f" style="margin:20px auto"><b>Masuk</b><label>Email<input id="le" type="email" autocomplete="username"></label><label>Password<input id="lp" type="password" autocomplete="current-password"></label><button class="btn" id="lb">Masuk</button></div>';const go=()=>auth.signInWithEmailAndPassword($('#le').value.trim(),$('#lp').value).catch(()=>toast('Email atau password salah'));$('#lb').onclick=go;$('#lp').onkeydown=e=>{if(e.key=='Enter')go()};return}
  if(!ready){v.innerHTML='<div class="empty"><div class="spin"></div>Memuat data…</div>';return}
  if(!D){if(!user){v.innerHTML='<div class="empty">Data rekap belum tersedia.'+(err?' ('+esc(err)+')':'')+'</div>';return}v.innerHTML='<div class="empty"><p>Belum ada data online. Impor data-awal.json (cukup sekali).</p><button class="btn" id="e1">Impor data awal (.json)</button> <button class="chip" id="e2">Mulai dari kosong</button></div>';$('#e1').onclick=()=>$('#fl').click();$('#e2').onclick=()=>save({members:[],log:[],exp:[]});return}
- if(!user)tab='rekap';({rekap,input,kas,agt})[tab]();
+ if(!user)tab='rekap';({rekap,input,kas,agt,lap})[tab]();
 }
 function rekap(){
  if(sub=='uang'){uang();return}if(sub=='stat'){stat();return}if(sub=='tung'){tung();return}if(sub=='cek'){cek();return}
@@ -268,7 +270,7 @@ function input(){
  '<div class="pv'+(bad?' err':'')+'">'+pv+'</div>'+
  '<button class="btn" id="sv" '+(canW&&m&&okAmt?'':'disabled')+'>Simpan iuran</button>'+
  (canW?'':'<p class="s">Kamu hanya bisa melihat. Minta akses edit ke pemilik halaman untuk input iuran.</p>')+'</div>';
- h+='<details style="max-width:560px"><summary>+ Tambah anggota baru</summary><div class="f" style="margin-top:8px"><label>Nama<input id="nn"></label><label>Blok / kode<input id="nb" placeholder="contoh: C4"></label><label>Kelompok<select id="ng">'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><button class="btn" id="na" '+(canW?'':'disabled')+'>Tambah</button></div></details>';
+ h+='<details style="max-width:560px"><summary>+ Tambah anggota baru</summary><div class="f" style="margin-top:8px"><label>Nama<input id="nn"></label><label>Blok / kode<input id="nb" placeholder="contoh: C4"></label><label>No. WhatsApp (opsional)<input id="nw" type="tel" placeholder="08xx"></label><label>Kelompok<select id="ng">'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><button class="btn" id="na" '+(canW?'':'disabled')+'>Tambah</button></div></details>';
  const lg=(D.log||[]).slice().reverse().slice(0,12);
  h+='<div class="log"><b>Riwayat input terakhir</b>'+(lg.map(l=>'<div><span>'+esc(l.nama)+' · '+rp(l.total)+'<br><span class="s">'+lab(l.months[0])+(l.months.length>1?' – '+lab(l.months[l.months.length-1]):'')+'</span></span>'+(canW?'<button class="lnk" data-u="'+l.t+'">Batalkan</button>':'')+'</div>').join('')||'<p class="s">Belum ada input.</p>')+'</div>';
  $('#v').innerHTML=h;
@@ -286,7 +288,7 @@ function input(){
  $('#na').onclick=()=>{
   const nama=$('#nn').value.trim(),blok=$('#nb').value.trim().toUpperCase();if(!nama){toast('Isi nama dulu');return}
   const nd=structuredClone(D),id='m'+Date.now().toString(36);
-  nd.members.push({id,g:$('#ng').value,blok:blok||'-',nama,st:'',paid:[]});
+  nd.members.push({id,g:$('#ng').value,blok:blok||'-',nama,st:'',wa:$('#nw').value.trim(),paid:[]});
   sel=id;start=null;save(nd);toast('Anggota ditambahkan');
  };
  document.querySelectorAll('[data-u]').forEach(x=>x.onclick=()=>{
@@ -361,8 +363,12 @@ function panel(){
  return '<div class="f" style="max-width:none;margin-bottom:14px"><b>Iuran: '+esc(m.nama)+' ('+esc(m.blok)+') · '+m.paid.length+' bulan · '+rp(m.paid.length*FEE)+'</b><p class="s" style="margin:0">Klik bulan untuk menandai sudah atau belum bayar (hijau = sudah). Perubahan langsung tersimpan.</p><div class="chips">'+Array.from({length:mx+1},(_,i)=>'<button class="chip'+(m.paid.includes(i)?' on':'')+'" data-mo="'+i+'">'+lab(i)+'</button>').join('')+'</div><label>Pindahkan semua iuran ke penghuni lain<select id="mv"><option value="">— pilih penghuni tujuan —</option>'+ot.map(x=>'<option value="'+x.id+'">'+esc(x.nama)+' ('+esc(x.blok)+')</option>').join('')+'</select></label><label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" id="mvd" style="width:auto"> Hapus penghuni asal setelah dipindah</label><div style="display:flex;gap:8px"><button class="btn" id="mvb">Pindahkan iuran</button><button class="chip" id="cl">Tutup</button></div></div>'}
 function agt(){
  const dis=canW?'':' disabled';
- const h=panel()+'<div class="f" style="max-width:none;margin-bottom:14px"><b>📢 Pengumuman (tampil di Statistik)</b><textarea id="inf" rows="2" placeholder="contoh: Iuran paling lambat tanggal 10 setiap bulan"'+dis+'>'+esc(D.info||'')+'</textarea><button class="btn" id="infb"'+dis+'>Simpan pengumuman</button></div><p class="s">Ubah nama penghuni atau blok/rumah di sini, atau tekan Atur iuran untuk mengubah bulan yang sudah dibayar dan memindahkan iuran ke penghuni lain. Perubahan tersimpan otomatis setelah selesai mengetik. Anggota baru ditambah lewat tab Input Iuran.</p><div class="wrap"><table><thead><tr><th>Nama penghuni</th><th>Blok / rumah</th><th>Kelompok</th><th>Status</th><th>WhatsApp</th><th>Iuran</th><th></th></tr></thead><tbody>'+D.members.map(m=>'<tr><td><input data-i="'+m.id+'" data-f="nama" value="'+esc(m.nama)+'"'+dis+'></td><td><input data-i="'+m.id+'" data-f="blok" value="'+esc(m.blok)+'"'+dis+'></td><td><select data-i="'+m.id+'" data-f="g"'+dis+'>'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'"'+(m.g==k?' selected':'')+'>'+v+'</option>').join('')+'</select></td><td><input data-i="'+m.id+'" data-f="st" placeholder="aktif" value="'+esc(m.st)+'"'+dis+'></td><td><input data-i="'+m.id+'" data-f="wa" placeholder="08xx" value="'+esc(m.wa||'')+'"'+dis+'></td><td><button class="chip" data-ai="'+m.id+'">Atur iuran ('+m.paid.length+')</button></td><td>'+(canW?'<button class="lnk" data-d="'+m.id+'">Hapus</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
+ const h=panel()+'<div class="f" style="max-width:none;margin-bottom:14px"><b>➕ Tambah penghuni baru</b><div class="fg"><label>Nama<input id="an" placeholder="contoh: Budi Santoso"'+dis+'></label><label>Blok rumah<input id="ab" placeholder="contoh: C4"'+dis+'></label><label>Nomor WhatsApp<input id="aw" type="tel" inputmode="tel" placeholder="contoh: 0812xxxxxxx"'+dis+'></label><label>Kelompok<select id="ag"'+dis+'><option value="">Otomatis dari blok</option>'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label></div><button class="btn" id="aadd"'+dis+'>Tambah penghuni</button></div><div class="f" style="max-width:none;margin-bottom:14px"><b>📢 Pengumuman (tampil di Statistik)</b><textarea id="inf" rows="2" placeholder="contoh: Iuran paling lambat tanggal 10 setiap bulan"'+dis+'>'+esc(D.info||'')+'</textarea><button class="btn" id="infb"'+dis+'>Simpan pengumuman</button></div><p class="s">Ubah nama penghuni atau blok/rumah di sini, atau tekan Atur iuran untuk mengubah bulan yang sudah dibayar dan memindahkan iuran ke penghuni lain. Perubahan tersimpan otomatis setelah selesai mengetik. Penghuni baru ditambah lewat form di atas.</p><div class="wrap"><table><thead><tr><th>Nama penghuni</th><th>Blok / rumah</th><th>Kelompok</th><th>Status</th><th>WhatsApp</th><th>Iuran</th><th></th></tr></thead><tbody>'+D.members.map(m=>'<tr><td><input data-i="'+m.id+'" data-f="nama" value="'+esc(m.nama)+'"'+dis+'></td><td><input data-i="'+m.id+'" data-f="blok" value="'+esc(m.blok)+'"'+dis+'></td><td><select data-i="'+m.id+'" data-f="g"'+dis+'>'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'"'+(m.g==k?' selected':'')+'>'+v+'</option>').join('')+'</select></td><td><input data-i="'+m.id+'" data-f="st" placeholder="aktif" value="'+esc(m.st)+'"'+dis+'></td><td><input data-i="'+m.id+'" data-f="wa" placeholder="08xx" value="'+esc(m.wa||'')+'"'+dis+'></td><td><button class="chip" data-ai="'+m.id+'">Atur iuran ('+m.paid.length+')</button></td><td>'+(canW?'<button class="lnk" data-d="'+m.id+'">Hapus</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
  $('#v').innerHTML=h;
+ $('#aadd').onclick=()=>{const nama=$('#an').value.trim(),blok=$('#ab').value.trim().toUpperCase(),w=$('#aw').value.trim(),g=$('#ag').value||autoG(blok);
+  if(!nama){toast('Isi nama dulu');return}if(!blok){toast('Isi blok rumah dulu');return}if(!g){toast('Pilih kelompok untuk blok ini');return}
+  if(D.members.some(m=>m.nama.toLowerCase()==nama.toLowerCase()&&m.blok==blok)&&!confirm('Penghuni dengan nama dan blok yang sama sudah ada. Tetap tambahkan?'))return;
+  const nd=structuredClone(D);nd.members.push({id:'m'+Date.now().toString(36),g,blok,nama,st:'',wa:w,paid:[]});save(nd);toast('Penghuni ditambahkan')};
  $('#infb').onclick=()=>{const nd=structuredClone(D);nd.info=$('#inf').value.trim();save(nd);toast('Pengumuman disimpan')};
  document.querySelectorAll('[data-f]').forEach(x=>x.onchange=()=>{const v=x.value.trim();if(x.dataset.f=='nama'&&!v){toast('Nama tidak boleh kosong');render();return}const nd=structuredClone(D),mm=nd.members.find(z=>z.id==x.dataset.i);mm[x.dataset.f]=v;if(x.dataset.f=='nama')(nd.log||[]).forEach(l=>{if(l.id==mm.id)l.nama=v});save(nd);toast('Tersimpan')});
  document.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{const m=D.members.find(z=>z.id==x.dataset.d);if(!confirm('Hapus '+m.nama+'? Riwayat iuran orang ini ikut terhapus.'))return;const nd=structuredClone(D);nd.members=nd.members.filter(z=>z.id!=m.id);if(aid==m.id)aid='';save(nd)});
@@ -406,7 +412,7 @@ function tung(){
  $('#v').innerHTML=h;
 }
 function navUI(){
- const MI=[['stat','📊','Statistik','rekap'],['cek','🔎','Cek Status Saya','rekap'],['iuran','👥','Iuran per orang','rekap'],['tung','⚠️','Monitoring Tunggakan','rekap'],['uang','💳','Keuangan','rekap'],['input','🧾','Input Iuran'],['kas','💸','Pengeluaran & Saldo'],['agt','🏠','Anggota']];
+ const MI=[['stat','📊','Statistik','rekap'],['cek','🔎','Cek Status Saya','rekap'],['iuran','👥','Iuran per orang','rekap'],['tung','⚠️','Monitoring Tunggakan','rekap'],['uang','💳','Keuangan','rekap'],['input','🧾','Input Iuran'],['kas','💸','Pengeluaran & Saldo'],['lap','📣','Laporan WA'],['agt','🏠','Anggota']];
  const bd=(D&&ready&&D.members)?D.members.filter(m=>!m.st&&!m.paid.includes(CUR)).length:0;
  const on=m=>m[3]=='rekap'?(tab=='rekap'&&sub==m[0]):tab==m[0];
  const btn=m=>'<button class="mi'+(on(m)?' on':'')+'" data-k="'+m[0]+'"><span>'+m[1]+'</span>'+m[2]+(m[0]=='tung'&&bd?'<span class="bd">'+bd+'</span>':'')+'</button>';
@@ -439,4 +445,27 @@ function cek(){
  const qi=$('#qc');qi.oninput=()=>{qc=qi.value;go()};go();
 }
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+const autoG=b=>{b=String(b).trim().toUpperCase();return /^S/.test(b)?'staf':/^[ABC]/.test(b)?'abc':/^[DEF]/.test(b)?'def':''};
+const MNF=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],labF=i=>{const k=9+i;return MNF[k%12]+' '+(2025+Math.floor(k/12))},nf=n=>n.toLocaleString('id-ID');
+let lm=null;
+function lapMsg(i){
+ const r=sal().find(x=>x[4]==i)||[0,0,0,0,i],awal=r[3]-r[1]+r[2],E=ex().filter(e=>mi(e.tgl)==i),by=new Map();
+ (D.log||[]).filter(l=>ti(l.t)==i).forEach(l=>{const e=by.get(l.id)||{nama:((D.members.find(m=>m.id==l.id)||{}).nama)||l.nama,v:0};e.v+=l.total;by.set(l.id,e)});
+ const L=[...by.values()],kf=v=>v%1000==0?(v/1000)+'k':nf(v),B=labF(i).toUpperCase();
+ let t='*Info dana iuran paguyuban masuk bulan '+B+' :*\n'+(L.length?L.map((x,n)=>(n+1)+'. '+x.nama+' '+kf(x.v)).join('\n'):(r[1]>0?'(rincian per nama bulan ini tidak tersedia)':'(belum ada iuran masuk)'))+'\n\nYg namanya belum tercatat tapi sudah bayar mohon dikoreksi 🙏\n';
+ if((D.rek||'').trim())t+='\nBayar bisa via transfer bank / dana\n\n'+D.rek.trim()+'\n';
+ t+='\n*Pengeluaran :*\n'+(E.length?E.map((e,n)=>(n+1)+'. Rp '+nf(e.total)+' '+e.item).join('\n'):'Belum ada pengeluaran')+'\n\nNote :\nUpdate Rekap Saldo paguyuban bulan '+B+' :\n\nSaldo awal : '+nf(awal)+'\nDana masuk : '+nf(r[1])+' ('+L.length+')\nDana keluar : '+nf(r[2])+' ('+E.length+')\n\n*SISA SALDO : Rp. '+nf(r[3])+'*';
+ return t}
+function lap(){
+ const hl=i=>(D.log||[]).some(l=>ti(l.t)==i),mxl=Math.max(CUR,...(D.log||[]).map(l=>ti(l.t)));
+ if(lm===null||lm>mxl)lm=hl(CUR)?CUR:Math.max(0,...(D.log||[]).map(l=>ti(l.t)));
+ $('#v').innerHTML='<div class="panel"><b>📣 Laporan keuangan untuk grup WhatsApp</b><p class="s">Pilih bulan, cek pesannya, lalu salin atau kirim ke WhatsApp.</p><label>Bulan laporan<select id="lm" class="big">'+Array.from({length:mxl+1},(_,k)=>mxl-k).map(i=>'<option value="'+i+'"'+(i==lm?' selected':'')+'>'+labF(i)+'</option>').join('')+'</select></label></div>'+
+ '<div class="panel"><b>Info rekening / cara bayar</b><p class="s">Diisi sekali, tersimpan, dan ikut di setiap laporan. Hanya pengurus yang bisa melihatnya.</p><textarea id="rk" rows="6" placeholder="contoh:\nNote :\nNAMA PEMILIK\nBank Mandiri\n1234567890\n\nDana : 0812xxxxxxx">'+esc(D.rek||'')+'</textarea><button class="btn" id="rkb" style="margin-top:8px">Simpan info rekening</button></div>'+
+ '<div class="panel"><b>Pratinjau pesan</b><p class="s">Boleh diedit langsung sebelum disalin. Kalau mengganti bulan, pesan dibuat ulang.</p><textarea id="pv" rows="20"></textarea><div class="rw"><button class="btn" id="cp">📋 Salin pesan</button><button class="btn" id="wk">💬 Kirim ke WhatsApp</button></div><p class="s">Tombol WhatsApp membuka WhatsApp, lalu kamu pilih grupnya sendiri. Kalau pesan sangat panjang, pakai Salin pesan lalu tempel di grup.</p></div>';
+ const gen=()=>{$('#pv').value=lapMsg(lm)};gen();
+ $('#lm').onchange=()=>{lm=+$('#lm').value;gen()};
+ $('#rkb').onclick=()=>{const nd=structuredClone(D);nd.rek=$('#rk').value.trim();save(nd);toast('Info rekening disimpan')};
+ $('#cp').onclick=async()=>{const a=$('#pv');try{await navigator.clipboard.writeText(a.value);toast('Pesan disalin, tempel di grup WhatsApp')}catch(_){a.select();document.execCommand('copy');toast('Pesan disalin')}};
+ $('#wk').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent($('#pv').value),'_blank');
+}
 </script></body></html>
