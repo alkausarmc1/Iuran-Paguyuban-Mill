@@ -266,7 +266,7 @@ function rekap(){
  const ms=all.filter(m=>(grp=='all'||m.g==grp)&&(m.nama+' '+m.blok).toLowerCase().includes(q));
  if(srt=='n')ms.sort((x,y)=>x.nama.localeCompare(y.nama));else if(srt=='b')ms.sort((x,y)=>x.blok.localeCompare(y.blok,'id',{numeric:true}));else if(srt=='t')ms.sort((x,y)=>arN(y)-arN(x));
  const act=all.filter(isA),paidNow=act.filter(m=>m.paid.includes(CUR)),belum=act.filter(m=>!m.paid.includes(CUR));
- const total=all.reduce((s,m)=>s+m.paid.length,0)*FEE;
+ const total=tm();
  let h=subs()+'<div class="cards"><div class="card"><b>'+rp(total)+'</b><span>Total iuran tercatat</span></div>'+
  '<div class="card"><b>'+paidNow.length+' / '+act.length+'</b><span>Sudah bayar '+lab(CUR)+'</span></div>'+
  '<div class="card"><b>'+rp(paidNow.length*FEE)+'</b><span>Masuk '+lab(CUR)+'</span></div></div>';
@@ -344,12 +344,12 @@ function input(){
   nd.log=nd.log.filter(z=>z.t!=l.t);save(nd);
  });
 }
-const ex=()=>D.exp||[],tm=()=>D.members.reduce((s,m)=>s+m.paid.length,0)*FEE;
+const ex=()=>D.exp||[],arN0=()=>(D.arsip||[]).reduce((s,a)=>s+a.paid.length,0),tm=()=>(D.members.reduce((s,m)=>s+m.paid.length,0)+arN0())*FEE;
 const mi=d=>{const[y,m]=d.split('-');return Math.max(0,(+y-2025)*12+(+m)-10)};
 const ti=t=>{const d=new Date(t);return Math.max(0,(d.getFullYear()-2025)*12+d.getMonth()-9)};
 const MB=()=>{const m={};if(D.log)D.log.forEach(l=>{const i=ti(l.t);m[i]=(m[i]||0)+l.total});else(D.mb||[]).forEach(o=>{m[o.i]=(m[o.i]||0)+o.v});return m};
 const mask=n=>{const p=String(n).trim().split(/\s+/);return p.length<2?p[0]:p[0]+' '+p.slice(1).map(w=>w[0].toUpperCase()+'.').join(' ')};
-const pubDoc=d=>{const m={};(d.log||[]).forEach(l=>{const i=ti(l.t);m[i]=(m[i]||0)+l.total});return{info:d.info||'',members:d.members.map(({wa,...r})=>({...r,nama:mask(r.nama)})),awal:d.awal||0,lama:d.lama||[],exp:d.exp||[],mb:Object.entries(m).map(([i,v])=>({i:+i,v}))}};
+const pubDoc=d=>{const m={};(d.log||[]).forEach(l=>{const i=ti(l.t);m[i]=(m[i]||0)+l.total});return{info:d.info||'',members:d.members.map(({wa,...r})=>r),arsip:d.arsip||[],awal:d.awal||0,lama:d.lama||[],exp:d.exp||[],mb:Object.entries(m).map(([i,v])=>({i:+i,v}))}};
 function sal(){
  const E=ex(),A=norm({lama:D.lama||[]}).lama,M=MB(),ids=[CUR,A.length-1,...E.map(e=>mi(e.tgl)),...Object.keys(M).map(Number)],b=Math.max(...ids),a=A.length?0:Math.min(...ids.filter(x=>x>=0)),rows=[];let s=A.length?0:(D.awal||0);
  for(let i=a;i<=b;i++){const L0=A[i],m=(L0?L0.m:0)+(M[i]||0),k=(L0?L0.k:0)+E.filter(e=>mi(e.tgl)==i).reduce((x,e)=>x+e.total,0);s+=m-k;rows.push([lab(i),m,k,s,i])}
@@ -421,7 +421,7 @@ function agt(){
  $('#infb').onclick=()=>{const nd=structuredClone(D);nd.info=$('#inf').value.trim();save(nd);toast('Pengumuman disimpan')};
  document.querySelectorAll('[data-f]').forEach(x=>x.onchange=()=>{const v=x.value.trim();if(x.dataset.f=='nama'&&!v){toast('Nama tidak boleh kosong');render();return}const nd=structuredClone(D),mm=nd.members.find(z=>z.id==x.dataset.i);mm[x.dataset.f]=v;if(x.dataset.f=='masuk'){if(v)mm.mulai=startOf(v);else delete mm.mulai}if(x.dataset.f=='nama')(nd.log||[]).forEach(l=>{if(l.id==mm.id)l.nama=v});save(nd);toast('Tersimpan')});
  document.querySelectorAll('[data-na]').forEach(x=>x.onclick=()=>{const nd=structuredClone(D),m=nd.members.find(z=>z.id==x.dataset.na);m.st=m.st?'':'nonaktif';save(nd);toast(m.nama+(m.st?' dinonaktifkan':' diaktifkan'))});
- document.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{const m=D.members.find(z=>z.id==x.dataset.d);if(!confirm('Hapus '+m.nama+'? Riwayat iuran orang ini ikut terhapus.'))return;const nd=structuredClone(D);nd.members=nd.members.filter(z=>z.id!=m.id);if(aid==m.id)aid='';save(nd)});
+ document.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{const m=D.members.find(z=>z.id==x.dataset.d);if(!confirm('Hapus data penghuni '+m.nama+' ('+m.blok+')?\n\nIuran yang sudah dibayar ('+m.paid.length+' bulan = '+rp(m.paid.length*FEE)+') dan saldo kas TETAP tersimpan. Yang dihapus hanya data penghuninya.'))return;const nd=structuredClone(D);if(m.paid.length)(nd.arsip=nd.arsip||[]).push({id:m.id,paid:m.paid.slice(),t:Date.now()});nd.members=nd.members.filter(z=>z.id!=m.id);if(aid==m.id)aid='';save(nd)});
  document.querySelectorAll('[data-ai]').forEach(x=>x.onclick=()=>{aid=x.dataset.ai;agt();window.scrollTo(0,0)});
  document.querySelectorAll('[data-mo]').forEach(x=>x.onclick=()=>{const i=+x.dataset.mo,nd=structuredClone(D),m=nd.members.find(z=>z.id==aid);m.paid=m.paid.includes(i)?m.paid.filter(v=>v!=i):[...m.paid,i].sort((a,b)=>a-b);save(nd)});
  if($('#cl'))$('#cl').onclick=()=>{aid='';agt()};
@@ -543,7 +543,7 @@ function audOf(o,n){
   [['nama','nama'],['blok','blok'],['g','kelompok'],['st','status'],['masuk','tanggal masuk']].forEach(([k,lb])=>{if((p[k]||'')!==(m[k]||''))add('Ubah '+lb+' '+p.nama+': "'+(p[k]||'-')+'" → "'+(m[k]||'-')+'"')});
   if((p.wa||'')!==(m.wa||''))add('Ubah nomor WhatsApp '+m.nama);
   if(p.paid.length!==m.paid.length&&!lid.has(id))add('Ubah iuran '+m.nama+' ('+p.paid.length+' → '+m.paid.length+' bulan)')});
- om.forEach((m,id)=>{if(!nm.has(id))add('Hapus penghuni '+m.nama)});
+ om.forEach((m,id)=>{if(!nm.has(id))add('Hapus penghuni '+m.nama+' (iuran '+m.paid.length+' bln tetap tercatat)')});
  const oe=new Set((o.exp||[]).map(e=>e.t)),ne=new Set((n.exp||[]).map(e=>e.t));
  (n.exp||[]).filter(e=>!oe.has(e.t)).forEach(e=>add('Tambah pengeluaran '+e.item+' '+rp(e.total)));
  (o.exp||[]).filter(e=>!ne.has(e.t)).forEach(e=>add('Hapus pengeluaran '+e.item+' '+rp(e.total)));
