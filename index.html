@@ -149,12 +149,22 @@ textarea{padding:9px 10px;border:1px solid var(--ln);border-radius:9px;backgroun
 @media(min-width:1200px){.top{padding:24px 30px}.top h1{font-size:32px}.top small{font-size:15px}}
 .fg{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin:8px 0 12px}
 #pv{min-height:340px;font-size:14px;line-height:1.55}
+/* ===== Fitur tambahan ===== */
+.wrap{overflow:auto;max-height:75vh}.wrap th{position:sticky;top:0;z-index:2;background:var(--hd)}
+.wrap td.n,.wrap th.n{position:sticky;left:0;z-index:1;background:var(--card)}.wrap th.n{z-index:3;background:var(--hd)}
+html.big main{zoom:1.18}#bf+.theme{margin-top:0}
+.empty::before{content:"🌿";display:block;font-size:30px;margin-bottom:6px}.empty:has(.spin)::before{content:none}
+#ud{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(132px + env(safe-area-inset-bottom,0px));z-index:60;background:var(--card);box-shadow:0 6px 20px rgba(0,0,0,.25);font-weight:700}
+@media(min-width:900px){#ud{bottom:70px}}
+#prt{display:none}
+@media print{body>*:not(#prt){display:none!important}body::before{display:none!important}body{background:#fff!important;padding:0!important}#prt{display:block;color:#000;background:#fff}#prt pre{font:14px/1.6 system-ui,sans-serif;white-space:pre-wrap}}
 </style></head>
 <body>
 <aside id="sb">
  <div class="brand"><div class="logo">🍃</div><div><b>IURAN MILL</b><small>Digital • Transparan • Otomatis</small></div><button class="x" id="cx" aria-label="Tutup">✕</button></div>
  <div class="role"><div class="shd">🛡️</div><div><small>ROLE AKTIF:</small><b id="rl">Pengunjung</b></div></div>
  <nav id="nav"></nav>
+ <button class="mi" id="bf" style="margin-top:auto"><span>🔠</span>Huruf besar</button>
  <div class="theme"><button data-th="light">☀️ Terang</button><button data-th="dark">🌙 Malam</button></div>
  <button class="out" id="out">⎋ Keluar</button>
  <div class="ver"><span class="s">Iuran Paguyuban Mill</span></div>
@@ -164,9 +174,9 @@ textarea{padding:9px 10px;border:1px solid var(--ln);border-radius:9px;backgroun
 <main>
 <div class="top"><button class="hb2" id="hm" aria-label="Menu">☰</button><div><h1 id="ttl">Iuran Paguyuban Mill</h1><small>Iuran Paguyuban Mill · Rp 10.000 per bulan</small></div></div>
 <div id="er" class="er"></div>
-<div id="v"></div>
+<div id="bn" class="info" style="display:none"></div><div id="v"></div>
 <div id="ft"></div>
-<div id="toast"></div>
+<div id="toast"></div><button class="chip" id="ud" style="display:none">↩ Urungkan perubahan terakhir</button>
 </main>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
@@ -184,7 +194,7 @@ let D=null,doc=null,canW=true,err='',tab='rekap',sub='stat',aid='',grp='all',per
 function warn(m){const e=$('#er');e.textContent=m;e.style.display=m?'block':'none'}
 const norm=o=>{if(Array.isArray(o.lama))o.lama=o.lama.map(r=>Array.isArray(r)?{b:r[0],m:r[1],k:r[2],s:r[3]}:r);return o};
 function toast(t){const e=$('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',2800)}
-function save(nd){D=nd;render();try{const c=fdb.collection('iuran'),b=fdb.batch();b.set(c.doc('main'),nd);b.set(c.doc('publik'),pubDoc(nd));return b.commit().then(()=>{warn('');toast('Tersimpan online ✓')}).catch(e=>warn('GAGAL menyimpan ke Firebase ('+(e.code||'error')+'). Data hanya tampil di layar ini dan hilang saat dimuat ulang. Cek Rules Firestore dan pastikan email login sama persis dengan email di Rules.'))}catch(e){warn('GAGAL menyimpan: '+(e.message||e))}}
+function save(nd){try{if(D)nd.audit=audOf(D,nd)}catch(_){}prevD=D?structuredClone(D):null;D=nd;render();try{const c=fdb.collection('iuran'),b=fdb.batch();b.set(c.doc('main'),nd);b.set(c.doc('publik'),pubDoc(nd));return b.commit().then(()=>{warn('');toast('Tersimpan online ✓');showUd()}).catch(e=>warn('GAGAL menyimpan ke Firebase ('+(e.code||'error')+'). Data hanya tampil di layar ini dan hilang saat dimuat ulang. Cek Rules Firestore dan pastikan email login sama persis dengan email di Rules.'))}catch(e){warn('GAGAL menyimpan: '+(e.message||e))}}
 // ==== ISI BAGIAN INI dengan konfigurasi dari Firebase (Project settings > Your apps > Web app) ====
 const FIREBASE_CONFIG={apiKey:"AIzaSyCPqTOD0TA02qdbXTsM6tA6cQ9cGHGvmoU",authDomain:"iuran-mill.firebaseapp.com",projectId:"iuran-mill",appId:"1:572228650053:web:f27e334bf038be27138f2c"};
 // ====================================================================================================
@@ -192,11 +202,11 @@ let fdb=null,auth=null,user=null,unsub=null;
 function simpan(n,data){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data]));a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
 $('#ft').innerHTML='<button class="chip" id="bk">Simpan cadangan (.json)</button><button class="chip" id="rs">Impor cadangan</button><input type="file" id="fl" accept=".json,application/json" hidden><button class="chip" id="lo">Keluar</button><span class="s" id="me"></span><span class="s">Data tersimpan online dan dipakai bersama. Simpan cadangan (.json) sesekali.</span>';
 $('#rs').onclick=()=>$('#fl').click();
-$('#bk').onclick=()=>{if(!D){toast('Belum ada data');return}simpan('cadangan-iuran-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(D))};
+$('#bk').onclick=()=>{if(!D){toast('Belum ada data');return}try{localStorage.setItem('bk',Date.now())}catch(_){}simpan('cadangan-iuran-'+new Date().toISOString().slice(0,10)+'.json',JSON.stringify(D))};
 $('#fl').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=norm(JSON.parse(r.result));if(!Array.isArray(o.members))throw 0;if(D&&D.members.length&&!confirm('Data di perangkat ini akan diganti. Lanjut?'))return;save(o)}catch(_){toast('File tidak valid')}};r.readAsText(f);e.target.value=''};
 $('#lo').onclick=()=>auth&&auth.signOut();
 if(FIREBASE_CONFIG.apiKey!=='ISI'){
- firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();fdb=firebase.firestore();
+ firebase.initializeApp(FIREBASE_CONFIG);auth=firebase.auth();fdb=firebase.firestore();fdb.enablePersistence({synchronizeTabs:true}).catch(()=>{});
  let synced=false;
  auth.onAuthStateChanged(u=>{user=u;tab='rekap';if(unsub){unsub();unsub=null}D=null;ready=false;
   unsub=fdb.collection('iuran').doc(u?'main':'publik').onSnapshot(s=>{warn('');D=s.exists?s.data():null;ready=true;if(u&&D&&!synced){synced=true;fdb.collection('iuran').doc('publik').set(pubDoc(D)).catch(()=>{})}render()},e=>{err=e.message||e.code||'';warn('GAGAL membaca data ('+(e.code||'error')+'). Cek Rules Firestore dan pastikan email login sama persis dengan email di Rules.');ready=true;render()});
@@ -212,7 +222,7 @@ function render(){
  if(!user&&tab=='login'){v.innerHTML='<div class="f" style="margin:20px auto"><b>Masuk</b><label>Email<input id="le" type="email" autocomplete="username"></label><label>Password<input id="lp" type="password" autocomplete="current-password"></label><button class="btn" id="lb">Masuk</button></div>';const go=()=>auth.signInWithEmailAndPassword($('#le').value.trim(),$('#lp').value).catch(()=>toast('Email atau password salah'));$('#lb').onclick=go;$('#lp').onkeydown=e=>{if(e.key=='Enter')go()};return}
  if(!ready){v.innerHTML='<div class="empty"><div class="spin"></div>Memuat data…</div>';return}
  if(!D){if(!user){v.innerHTML='<div class="empty">Data rekap belum tersedia.'+(err?' ('+esc(err)+')':'')+'</div>';return}v.innerHTML='<div class="empty"><p>Belum ada data online. Impor data-awal.json (cukup sekali).</p><button class="btn" id="e1">Impor data awal (.json)</button> <button class="chip" id="e2">Mulai dari kosong</button></div>';$('#e1').onclick=()=>$('#fl').click();$('#e2').onclick=()=>save({members:[],log:[],exp:[]});return}
- if(!user)tab='rekap';({rekap,input,kas,agt,lap})[tab]();
+ if(!user)tab='rekap';({rekap,input,kas,agt,lap,aud})[tab]();
 }
 function rekap(){
  if(sub=='uang'){uang();return}if(sub=='stat'){stat();return}if(sub=='tung'){tung();return}if(sub=='cek'){cek();return}
@@ -220,13 +230,14 @@ function rekap(){
  const yr=[[0,14,'Okt 2025 – Des 2026']];if(mx>14)yr.push([15,26,'2027']);if(mx>26)yr.push([27,38,'2028']);
  per=Math.min(per,yr.length-1);const[a,b]=yr[per];
  const ms=all.filter(m=>(grp=='all'||m.g==grp)&&(m.nama+' '+m.blok).toLowerCase().includes(q));
- const act=all.filter(m=>!m.st),paidNow=act.filter(m=>m.paid.includes(CUR)),belum=act.filter(m=>!m.paid.includes(CUR));
+ if(srt=='n')ms.sort((x,y)=>x.nama.localeCompare(y.nama));else if(srt=='b')ms.sort((x,y)=>x.blok.localeCompare(y.blok,'id',{numeric:true}));else if(srt=='t')ms.sort((x,y)=>arN(y)-arN(x));
+ const act=all.filter(isA),paidNow=act.filter(m=>m.paid.includes(CUR)),belum=act.filter(m=>!m.paid.includes(CUR));
  const total=all.reduce((s,m)=>s+m.paid.length,0)*FEE;
  let h=subs()+'<div class="cards"><div class="card"><b>'+rp(total)+'</b><span>Total iuran tercatat</span></div>'+
  '<div class="card"><b>'+paidNow.length+' / '+act.length+'</b><span>Sudah bayar '+lab(CUR)+'</span></div>'+
  '<div class="card"><b>'+rp(paidNow.length*FEE)+'</b><span>Masuk '+lab(CUR)+'</span></div></div>';
  h+='<div class="bar"><input id="q" placeholder="Cari nama atau blok…" value="'+esc(q)+'">'+
- '<select id="per">'+yr.map((y,i)=>'<option value="'+i+'"'+(i==per?' selected':'')+'>'+y[2]+'</option>').join('')+'</select></div>';
+ '<select id="per">'+yr.map((y,i)=>'<option value="'+i+'"'+(i==per?' selected':'')+'>'+y[2]+'</option>').join('')+'</select><select id="srt">'+[['','Urutan awal'],['n','Nama A–Z'],['b','Blok'],['t','Tunggakan terbanyak']].map(o=>'<option value="'+o[0]+'"'+(srt==o[0]?' selected':'')+'>'+o[1]+'</option>').join('')+'</select></div>';
  h+='<div class="chips" style="margin-bottom:10px"><button class="chip'+(vw=='t'?' on':'')+'" data-v="t">▦ Tabel</button><button class="chip'+(vw=='k'?' on':'')+'" data-v="k">☰ Kartu</button></div>';h+='<div class="chips" style="margin-bottom:10px">'+[['all','Semua']].concat(Object.entries(GN)).map(([k,n])=>'<button class="chip'+(grp==k?' on':'')+'" data-g="'+k+'">'+n+'</button>').join('')+'</div>';
  h+='<details><summary>Belum bayar '+lab(CUR)+' ('+belum.length+')</summary><p class="s">'+(belum.map(m=>esc(m.nama)+' ('+esc(m.blok)+')').join(', ')||'Semua sudah bayar')+'</p></details>';
  let th='<tr><th class="n">Nama</th><th>Blok</th>';
@@ -249,13 +260,13 @@ function rekap(){
  $('#v').innerHTML=h;
  const qi=$('#q');qi.oninput=()=>{q=qi.value.toLowerCase();const p=qi.selectionStart;rekap();const n=$('#q');n.focus();n.setSelectionRange(p,p)};
  $('#per').onchange=e=>{per=+e.target.value;rekap()};
- document.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>{grp=x.dataset.g;rekap()});$('#dl').onclick=unduh;bindSubs();document.querySelectorAll('[data-v]').forEach(x=>x.onclick=()=>{vw=x.dataset.v;rekap()});
+ document.querySelectorAll('[data-g]').forEach(x=>x.onclick=()=>{grp=x.dataset.g;rekap()});$('#dl').onclick=unduh;bindSubs();document.querySelectorAll('[data-v]').forEach(x=>x.onclick=()=>{vw=x.dataset.v;rekap()});$('#srt').onchange=()=>{srt=$('#srt').value;rekap()};
 }
 function plan(m,n,s){const r=[];for(let i=s;r.length<n;i++)if(!m.paid.includes(i))r.push(i);return r}
 function input(){
  const mem=D.members,m=mem.find(x=>x.id==sel);
  const mx=Math.max(CUR,...mem.flatMap(x=>x.paid));
- if(m&&start===null)start=m.paid.length?Math.max(...m.paid)+1:CUR;
+ if(m&&start===null)start=m.paid.length?Math.max(...m.paid)+1:(m.mulai!=null?m.mulai:CUR);
  const n=Math.round(+amt/FEE),okAmt=amt!==''&&+amt>0&&+amt%FEE===0;
  let pv='Pilih nama dan isi total uang yang dibayar.',bad=false,months=[];
  if(m&&amt!==''){
@@ -266,31 +277,33 @@ function input(){
  '<datalist id="dl">'+mem.map(x=>'<option value="'+esc(x.nama+' ('+x.blok+')')+'">').join('')+'</datalist>'+
  '<label>Total uang dibayar (Rp)<input id="am" type="number" inputmode="numeric" step="10000" min="0" placeholder="contoh: 50000" value="'+esc(amt)+'" '+(canW?'':'disabled')+'></label>'+
  '<div class="chips">'+[1,3,6,12].map(k=>'<button class="chip" data-a="'+k*FEE+'">'+k+' bln · '+(k*10)+'k</button>').join('')+'</div>'+
- '<label>Mulai dari bulan<select id="st">'+Array.from({length:mx+25},(_,i)=>'<option value="'+i+'"'+(i===start?' selected':'')+'>'+lab(i)+'</option>').join('')+'</select></label>'+
+ '<label>Tanggal diterima<input id="dt" type="date" value="'+(dtv||tdy())+'"'+(canW?'':' disabled')+'></label><label>Mulai dari bulan<select id="st">'+Array.from({length:mx+25},(_,i)=>'<option value="'+i+'"'+(i===start?' selected':'')+'>'+lab(i)+'</option>').join('')+'</select></label>'+
  '<div class="pv'+(bad?' err':'')+'">'+pv+'</div>'+
  '<button class="btn" id="sv" '+(canW&&m&&okAmt?'':'disabled')+'>Simpan iuran</button>'+
  (canW?'':'<p class="s">Kamu hanya bisa melihat. Minta akses edit ke pemilik halaman untuk input iuran.</p>')+'</div>';
- h+='<details style="max-width:560px"><summary>+ Tambah anggota baru</summary><div class="f" style="margin-top:8px"><label>Nama<input id="nn"></label><label>Blok / kode<input id="nb" placeholder="contoh: C4"></label><label>No. WhatsApp (opsional)<input id="nw" type="tel" placeholder="08xx"></label><label>Kelompok<select id="ng">'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><button class="btn" id="na" '+(canW?'':'disabled')+'>Tambah</button></div></details>';
+ h+='<details style="max-width:560px"><summary>+ Tambah anggota baru</summary><div class="f" style="margin-top:8px"><label>Nama<input id="nn"></label><label>Blok / kode<input id="nb" placeholder="contoh: C4"></label><label>No. WhatsApp (opsional)<input id="nw" type="tel" placeholder="08xx"></label><label>Tanggal masuk perumahan (opsional)<input id="nt" type="date"></label><label>Kelompok<select id="ng">'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label><button class="btn" id="na" '+(canW?'':'disabled')+'>Tambah</button></div></details>';
  const lg=(D.log||[]).slice().reverse().slice(0,12);
- h+='<div class="log"><b>Riwayat input terakhir</b>'+(lg.map(l=>'<div><span>'+esc(l.nama)+' · '+rp(l.total)+'<br><span class="s">'+lab(l.months[0])+(l.months.length>1?' – '+lab(l.months[l.months.length-1]):'')+'</span></span>'+(canW?'<button class="lnk" data-u="'+l.t+'">Batalkan</button>':'')+'</div>').join('')||'<p class="s">Belum ada input.</p>')+'</div>';
+ h+='<div class="log"><b>Riwayat input terakhir</b>'+(lg.map(l=>'<div><span>'+esc(l.nama)+' · '+rp(l.total)+'<br><span class="s">'+lab(l.months[0])+(l.months.length>1?' – '+lab(l.months[l.months.length-1]):'')+' · diterima '+new Date(l.t).toLocaleDateString('id-ID')+'</span></span>'+(canW?'<span><button class="lnk" data-et="'+l.t+'">Ubah tgl</button> <button class="lnk" data-u="'+l.t+'">Batalkan</button></span>':'')+'</div>').join('')||'<p class="s">Belum ada input.</p>')+'</div>';
  $('#v').innerHTML=h;
  const re=()=>{const p=document.activeElement.id;input();const e=$('#'+p);if(e){e.focus();if(e.setSelectionRange&&e.type!='number')try{e.setSelectionRange(e.value.length,e.value.length)}catch(_){}}};
  $('#nm').oninput=e=>{const f=mem.find(x=>x.nama+' ('+x.blok+')'==e.target.value);if(f){sel=f.id;start=null;re()}else if(sel){sel='';start=null}};
  $('#am').oninput=e=>{amt=e.target.value;re()};
  $('#st').onchange=e=>{start=+e.target.value;re()};
  document.querySelectorAll('[data-a]').forEach(x=>x.onclick=()=>{amt=x.dataset.a;input()});
+ if($('#dt'))$('#dt').onchange=()=>{dtv=$('#dt').value};
  $('#sv').onclick=()=>{
   const nd=structuredClone(D),t=nd.members.find(x=>x.id==sel),ps=plan(t,n,start);
   t.paid=[...t.paid,...ps].sort((x,y)=>x-y);
-  nd.log=[...(nd.log||[]),{t:Date.now(),id:t.id,nama:t.nama,total:+amt,months:ps}];
+  nd.log=[...(nd.log||[]),{t:tsOf(dtv),id:t.id,nama:t.nama,total:+amt,months:ps}];
   amt='';start=null;save(nd);toast('Tersimpan: '+t.nama+' '+ps.length+' bulan');
  };
  $('#na').onclick=()=>{
   const nama=$('#nn').value.trim(),blok=$('#nb').value.trim().toUpperCase();if(!nama){toast('Isi nama dulu');return}
   const nd=structuredClone(D),id='m'+Date.now().toString(36);
-  nd.members.push({id,g:$('#ng').value,blok:blok||'-',nama,st:'',wa:$('#nw').value.trim(),paid:[]});
+  nd.members.push({id,g:$('#ng').value,blok:blok||'-',nama,st:'',wa:$('#nw').value.trim(),paid:[],...($('#nt').value?{masuk:$('#nt').value,mulai:startOf($('#nt').value)}:{})});
   sel=id;start=null;save(nd);toast('Anggota ditambahkan');
  };
+ document.querySelectorAll('[data-et]').forEach(x=>x.onclick=()=>{const nd=structuredClone(D),l=nd.log.find(z=>z.t==x.dataset.et);if(!l)return;const c=new Date(l.t),dv=new Date(c-c.getTimezoneOffset()*6e4).toISOString().slice(0,10),v=prompt('Tanggal diterima untuk '+l.nama+' (format TTTT-BB-HH):',dv);if(!v||!/^\d{4}-\d{2}-\d{2}$/.test(v))return;l.t=tsOf(v);save(nd)});
  document.querySelectorAll('[data-u]').forEach(x=>x.onclick=()=>{
   const nd=structuredClone(D),l=nd.log.find(z=>z.t==x.dataset.u);if(!l||!confirm('Batalkan input '+l.nama+' '+rp(l.total)+'?'))return;
   const t=nd.members.find(z=>z.id==l.id);if(t)t.paid=t.paid.filter(i=>!l.months.includes(i));
@@ -322,39 +335,40 @@ function uang(){
 }
 function stat(){
  const E=ex(),rows=sal(),mk=rows.reduce((s,r)=>s+r[1],0),kl=rows.reduce((s,r)=>s+r[2],0),sisa=rows.length?rows[rows.length-1][3]:0;
- const act=D.members.filter(m=>!m.st),pd=(m,i)=>m.paid.includes(i),belum=act.filter(m=>!pd(m,CUR)),pct=act.length?Math.round((act.length-belum.length)/act.length*100):0;
- const arr=act.map(m=>{const mn=m.paid.length?Math.min(...m.paid):-1;let n=0;if(mn<0)n=CUR+1;else for(let i=mn+1;i<=CUR;i++)if(!pd(m,i))n++;return{m,n,nol:mn<0}}).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
+ const act=D.members.filter(isA),pd=(m,i)=>m.paid.includes(i),belum=act.filter(m=>!pd(m,CUR)),pct=act.length?Math.round((act.length-belum.length)/act.length*100):0;
+ const arr=act.map(m=>({m,n:arN(m),nol:!m.paid.length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
  const tt=arr.reduce((s,x)=>s+x.n,0),sh=l=>l.replace(' 20',' ’');
  const card=(ic,n,v,c)=>'<div class="card" style="--c:'+c+'"><b>'+v+'</b><span>'+ic+' '+n+'</span></div>';
  const R=rng?rows.slice(-rng):rows,mxv=Math.max(1,...R.flatMap(r=>[r[1],r[2]]));
  const it={};E.forEach(e=>{const k=e.item.trim().toLowerCase();it[k]=it[k]||{n:e.item.trim(),v:0};it[k].v+=e.total});
  const top=Object.values(it).sort((a,b)=>b.v-a.v).slice(0,5),mt=top.length?top[0].v:1;
- const tr=[];for(let i=Math.max(0,CUR-5);i<=CUR;i++)tr.push([lab(i),act.filter(m=>!pd(m,i)).length]);
+ const tr=[];for(let i=Math.max(0,CUR-5);i<=CUR;i++)tr.push([lab(i),act.filter(m=>bil(m,i)&&!pd(m,i)).length]);
  const mb=Math.max(1,...tr.map(x=>x[1]));
  let h=subs()+(D.info?'<div class="info">📢 '+esc(D.info)+'</div>':'')+'<div class="cards">'+card('💰','Total uang masuk',rp(mk),'var(--ac)')+card('🧾','Total uang keluar',rp(kl),'var(--rd)')+card('🏦','Uang sisa',rp(sisa),sisa<0?'var(--rd)':'#3b82c4')+card('⏳','Belum bayar '+lab(CUR),belum.length+' orang','#d9a21f')+card('⚠️','Total tunggakan',rp(tt*FEE),'#8b5cc4')+'</div>';
  h+='<h3>📊 Statistik uang masuk &amp; keluar</h3><div class="chips" style="margin-bottom:10px">'+[[3,'3 bln'],[6,'6 bln'],[12,'12 bln'],[0,'Semua']].map(([k,n])=>'<button class="chip'+(rng==k?' on':'')+'" data-r="'+k+'">'+n+'</button>').join('')+'</div><div class="panel"><div class="chart">'+R.map(r=>'<div class="col" title="'+esc(r[0])+' · masuk '+rp(r[1])+' · keluar '+rp(r[2])+'"><div class="pair"><i class="in" style="height:'+(r[1]/mxv*100)+'%"></i><i class="out" style="height:'+(r[2]/mxv*100)+'%"></i></div><span>'+sh(r[0])+'</span></div>').join('')+'</div><div class="lg"><span><i class="in"></i>Masuk</span><span><i class="out"></i>Keluar</span><span class="s">Pengeluaran = '+(mk?Math.round(kl/mk*100):0)+'% dari pemasukan</span></div>'+line(R)+'</div>';
  h+='<div class="g2"><div class="panel"><b>Pengeluaran terbesar</b>'+(top.map(t=>'<div class="hb r"><span>'+esc(t.n)+'</span><div class="tr"><i style="width:'+(t.v/mt*100)+'%"></i></div><b>'+rp(t.v)+'</b></div>').join('')||'<p class="s">Belum ada pengeluaran per item.</p>')+'</div>';
  h+='<div class="panel"><b>Ringkasan bulan ini</b><div class="rw" style="margin-top:10px"><div class="ring" style="--p:'+pct+'"><b>'+pct+'%</b></div><div><div><b>'+(act.length-belum.length)+'</b> dari '+act.length+' penghuni sudah bayar '+lab(CUR)+'</div><div class="s">Masuk bulan ini '+rp((act.length-belum.length)*FEE)+'</div></div></div></div></div>';
- h+='<h3>🚨 Statistik penghuni belum bayar</h3><div class="g2"><div class="panel"><b>Belum bayar per kelompok ('+lab(CUR)+')</b>'+Object.entries(GN).map(([k,n])=>{const g=act.filter(m=>m.g==k),b=g.filter(m=>!pd(m,CUR)).length;return '<div class="hb r"><span>'+n+'</span><div class="tr"><i style="width:'+(g.length?b/g.length*100:0)+'%"></i></div><b>'+b+' / '+g.length+'</b></div>'}).join('')+'</div>';
+ h+=katPanel(E);h+='<h3>🚨 Statistik penghuni belum bayar</h3><div class="g2"><div class="panel"><b>Belum bayar per kelompok ('+lab(CUR)+')</b>'+Object.entries(GN).map(([k,n])=>{const g=act.filter(m=>m.g==k),b=g.filter(m=>!pd(m,CUR)).length;return '<div class="hb r"><span>'+n+'</span><div class="tr"><i style="width:'+(g.length?b/g.length*100:0)+'%"></i></div><b>'+b+' / '+g.length+'</b></div>'}).join('')+'</div>';
  h+='<div class="panel"><b>Tren penghuni belum bayar</b><div class="chart" style="margin-top:6px">'+tr.map(x=>'<div class="col"><b class="nv">'+x[1]+'</b><div class="pair" style="height:110px"><i class="out" style="width:22px;height:'+(x[1]/mb*100)+'%"></i></div><span>'+sh(x[0])+'</span></div>').join('')+'</div></div></div>';
  h+='<div class="panel"><b>Penghuni dengan tunggakan terbanyak</b>'+(arr.length?'<div class="wrap" style="margin-top:8px"><table><thead><tr><th class="n">Nama</th><th>Blok</th><th>Bulan menunggak</th><th>Nominal</th></tr></thead><tbody>'+arr.slice(0,10).map(x=>'<tr><td class="n">'+esc(x.m.nama)+(x.nol?'<span class="tg">belum pernah bayar</span>':'')+'</td><td>'+esc(x.m.blok)+'</td><td><span class="pill">'+x.n+' bln</span></td><td><b>'+rp(x.n*FEE)+'</b></td></tr>').join('')+'</tbody></table></div>'+(arr.length>10?'<p class="s">+ '+(arr.length-10)+' penghuni lainnya, lihat tab Iuran per orang.</p>':''):'<p class="s">Tidak ada tunggakan 🎉</p>')+'</div>';
  h+='<div class="panel"><b>Belum bayar '+lab(CUR)+' ('+belum.length+')</b><div class="chips" style="margin-top:8px">'+(belum.map(m=>'<span class="chip">'+esc(m.nama)+' · '+esc(m.blok)+'</span>').join('')||'<span class="s">Semua sudah bayar 🎉</span>')+'</div></div>';
- $('#v').innerHTML=h;bindSubs();document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rng=+b.dataset.r;stat()});
+ $('#v').innerHTML=h;bindSubs();document.querySelectorAll('[data-r]').forEach(b=>b.onclick=()=>{rng=+b.dataset.r;stat()});cu();
 }
 function lama(){return '<h3>Impor data lama</h3><button class="chip" id="il" style="margin:8px 0">Impor rekap saldo lama (.json)</button><input type="file" id="fl2" accept=".json" hidden>'}
 function kas(){
  const E=ex(),aw=D.awal||0,rows=sal(),mk=kmasuk(),kl=E.reduce((s,e)=>s+e.total,0),sisa=rows.length?rows[rows.length-1][3]:aw;
  const td=new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10),dis=canW?'':' disabled';
  let h='<div class="cards">'+[['Total uang masuk (semua)',mk],['Total uang keluar (semua)',rows.reduce((s,r)=>s+r[2],0)]].map(([n,v])=>'<div class="card"><b>'+rp(v)+'</b><span>'+n+'</span></div>').join('')+'<div class="card"><b style="color:var(--'+(sisa<0?'rd':'ac')+')">'+rp(sisa)+'</b><span>Uang tersedia</span></div></div>';
- h+='<div class="f"><b>Input pengeluaran</b><label>Tanggal<input id="ed" type="date" value="'+td+'"'+dis+'></label><label>Item keperluan<input id="ei" placeholder="contoh: beli galon, konsumsi 17-an…"'+dis+'></label><label>Link foto nota (opsional)<input id="en" placeholder="https://… (Google Drive / foto)"'+dis+'></label><label>Total uang keluar (Rp)<input id="et" type="number" inputmode="numeric" min="0" placeholder="contoh: 150000"'+dis+'></label><button class="btn" id="es"'+dis+'>Simpan pengeluaran</button></div>';
+ h+='<div class="f"><b>Input pengeluaran</b><label>Tanggal<input id="ed" type="date" value="'+td+'"'+dis+'></label><label>Kategori<select id="ek">'+katOpt('')+'</select></label><label>Item keperluan<input id="ei" placeholder="contoh: beli galon, konsumsi 17-an…"'+dis+'></label><label>Link foto nota (opsional)<input id="en" placeholder="https://… (Google Drive / foto)"'+dis+'></label><label>Total uang keluar (Rp)<input id="et" type="number" inputmode="numeric" min="0" placeholder="contoh: 150000"'+dis+'></label><button class="btn" id="es"'+dis+'>Simpan pengeluaran</button></div>';
  h+='<button class="btn dl" id="dl">⬇ Unduh Rekap (Excel)</button><h3>Rincian pengeluaran</h3>';
  const L=E.slice().sort((a,b)=>a.tgl<b.tgl?1:-1);
- h+='<div class="wrap"><table><thead><tr><th>Tanggal</th><th>Item keperluan</th><th>Total</th><th></th></tr></thead><tbody>'+(L.map(e=>'<tr><td>'+e.tgl.split('-').reverse().join('/')+'</td><td style="text-align:left">'+esc(e.item)+nl(e)+'</td><td>'+rp(e.total)+'</td><td>'+(canW?'<button class="lnk" data-x="'+e.t+'">Hapus</button>':'')+'</td></tr>').join('')||'<tr><td colspan="4" class="empty">Belum ada pengeluaran</td></tr>')+'</tbody><tfoot><tr><td></td><td style="text-align:left">Total keluar</td><td>'+rp(kl)+'</td><td></td></tr></tfoot></table></div>';
+ h+='<div class="wrap"><table><thead><tr><th>Tanggal</th><th>Item keperluan</th><th>Kategori</th><th>Total</th><th></th></tr></thead><tbody>'+(L.map(e=>'<tr><td>'+e.tgl.split('-').reverse().join('/')+'</td><td style="text-align:left">'+esc(e.item)+nl(e)+'</td><td>'+katCell(e)+'</td><td>'+rp(e.total)+'</td><td>'+(canW?'<button class="lnk" data-x="'+e.t+'">Hapus</button>':'')+'</td></tr>').join('')||'<tr><td colspan="5" class="empty">Belum ada pengeluaran</td></tr>')+'</tbody><tfoot><tr><td></td><td style="text-align:left">Total keluar</td><td></td><td>'+rp(kl)+'</td><td></td></tr></tfoot></table></div>';
  h+='<h3>Rekap per bulan</h3><div class="wrap"><table><thead><tr><th>Bulan</th><th>Masuk</th><th>Keluar</th><th>Saldo akhir</th></tr></thead><tbody>'+rows.map(r=>'<tr><td style="text-align:left">'+r[0]+'</td><td>'+rp(r[1])+'</td><td>'+(r[2]?rp(r[2]):'-')+'</td><td><b>'+rp(r[3])+'</b></td></tr>').join('')+'</tbody></table></div>';
  h+=lama()+'<p class="s">Uang masuk dan keluar = rekap Excel lama (Okt 2025 – Okt 2026) ditambah semua input baru. Uang sisa = total masuk − total keluar.</p>'+((D.lama||[]).length?'':'<div class="f"><label>Saldo awal (Rp)<input id="aw" type="number" value="'+aw+'"'+dis+'></label><button class="btn" id="sa"'+dis+'>Ubah saldo awal</button></div>');
  $('#v').innerHTML=h;$('#dl').onclick=unduh;$('#il').onclick=()=>$('#fl2').click();$('#fl2').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const o=norm(JSON.parse(r.result));if(!Array.isArray(o.lama))throw 0;const nd=structuredClone(D);nd.lama=o.lama;nd.awal=+o.awal||0;save(nd)}catch(_){toast('File tidak valid')}};r.readAsText(f);e.target.value=''};
- $('#es').onclick=()=>{const it=$('#ei').value.trim(),tt=Math.round(+$('#et').value),tg=$('#ed').value,nt=$('#en').value.trim();if(!it||!(tt>0)||!tg){toast('Lengkapi tanggal, item, dan total');return}const nd=structuredClone(D);nd.exp=[...(nd.exp||[]),{t:Date.now(),tgl:tg,item:it,total:tt,nota:/^https?:\/\//i.test(nt)?nt:''}];save(nd);toast('Pengeluaran tersimpan')};
+ $('#es').onclick=()=>{const it=$('#ei').value.trim(),tt=Math.round(+$('#et').value),tg=$('#ed').value,nt=$('#en').value.trim();if(!it||!(tt>0)||!tg){toast('Lengkapi tanggal, item, dan total');return}const nd=structuredClone(D);nd.exp=[...(nd.exp||[]),{t:Date.now(),tgl:tg,item:it,total:tt,kat:$('#ek').value,nota:/^https?:\/\//i.test(nt)?nt:''}];save(nd);toast('Pengeluaran tersimpan')};
  if($('#sa'))$('#sa').onclick=()=>{const nd=structuredClone(D);nd.awal=Math.round(+$('#aw').value)||0;save(nd);toast('Saldo awal diubah')};
+ document.querySelectorAll('[data-ek]').forEach(x=>x.onchange=()=>{const nd=structuredClone(D),e=nd.exp.find(z=>z.t==x.dataset.ek);if(e){e.kat=x.value;save(nd)}});
  document.querySelectorAll('[data-x]').forEach(x=>x.onclick=()=>{const nd=structuredClone(D),e=nd.exp.find(z=>z.t==x.dataset.x);if(!e||!confirm('Hapus pengeluaran "'+e.item+'"?'))return;nd.exp=nd.exp.filter(z=>z!==e);save(nd)});
 }
 function panel(){
@@ -363,14 +377,16 @@ function panel(){
  return '<div class="f" style="max-width:none;margin-bottom:14px"><b>Iuran: '+esc(m.nama)+' ('+esc(m.blok)+') · '+m.paid.length+' bulan · '+rp(m.paid.length*FEE)+'</b><p class="s" style="margin:0">Klik bulan untuk menandai sudah atau belum bayar (hijau = sudah). Perubahan langsung tersimpan.</p><div class="chips">'+Array.from({length:mx+1},(_,i)=>'<button class="chip'+(m.paid.includes(i)?' on':'')+'" data-mo="'+i+'">'+lab(i)+'</button>').join('')+'</div><label>Pindahkan semua iuran ke penghuni lain<select id="mv"><option value="">— pilih penghuni tujuan —</option>'+ot.map(x=>'<option value="'+x.id+'">'+esc(x.nama)+' ('+esc(x.blok)+')</option>').join('')+'</select></label><label style="font-weight:400;display:flex;gap:8px;align-items:center"><input type="checkbox" id="mvd" style="width:auto"> Hapus penghuni asal setelah dipindah</label><div style="display:flex;gap:8px"><button class="btn" id="mvb">Pindahkan iuran</button><button class="chip" id="cl">Tutup</button></div></div>'}
 function agt(){
  const dis=canW?'':' disabled';
- const h=panel()+'<div class="f" style="max-width:none;margin-bottom:14px"><b>➕ Tambah penghuni baru</b><div class="fg"><label>Nama<input id="an" placeholder="contoh: Budi Santoso"'+dis+'></label><label>Blok rumah<input id="ab" placeholder="contoh: C4"'+dis+'></label><label>Nomor WhatsApp<input id="aw" type="tel" inputmode="tel" placeholder="contoh: 0812xxxxxxx"'+dis+'></label><label>Kelompok<select id="ag"'+dis+'><option value="">Otomatis dari blok</option>'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label></div><button class="btn" id="aadd"'+dis+'>Tambah penghuni</button></div><div class="f" style="max-width:none;margin-bottom:14px"><b>📢 Pengumuman (tampil di Statistik)</b><textarea id="inf" rows="2" placeholder="contoh: Iuran paling lambat tanggal 10 setiap bulan"'+dis+'>'+esc(D.info||'')+'</textarea><button class="btn" id="infb"'+dis+'>Simpan pengumuman</button></div><p class="s">Ubah nama penghuni atau blok/rumah di sini, atau tekan Atur iuran untuk mengubah bulan yang sudah dibayar dan memindahkan iuran ke penghuni lain. Perubahan tersimpan otomatis setelah selesai mengetik. Penghuni baru ditambah lewat form di atas.</p><div class="wrap"><table><thead><tr><th>Nama penghuni</th><th>Blok / rumah</th><th>Kelompok</th><th>Status</th><th>WhatsApp</th><th>Iuran</th><th></th></tr></thead><tbody>'+D.members.map(m=>'<tr><td><input data-i="'+m.id+'" data-f="nama" value="'+esc(m.nama)+'"'+dis+'></td><td><input data-i="'+m.id+'" data-f="blok" value="'+esc(m.blok)+'"'+dis+'></td><td><select data-i="'+m.id+'" data-f="g"'+dis+'>'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'"'+(m.g==k?' selected':'')+'>'+v+'</option>').join('')+'</select></td><td><input data-i="'+m.id+'" data-f="st" placeholder="aktif" value="'+esc(m.st)+'"'+dis+'></td><td><input data-i="'+m.id+'" data-f="wa" placeholder="08xx" value="'+esc(m.wa||'')+'"'+dis+'></td><td><button class="chip" data-ai="'+m.id+'">Atur iuran ('+m.paid.length+')</button></td><td>'+(canW?'<button class="lnk" data-d="'+m.id+'">Hapus</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
+ const h=panel()+'<div class="f" style="max-width:none;margin-bottom:14px"><b>➕ Tambah penghuni baru</b><div class="fg"><label>Nama<input id="an" placeholder="contoh: Budi Santoso"'+dis+'></label><label>Blok rumah<input id="ab" placeholder="contoh: C4"'+dis+'></label><label>Tanggal masuk perumahan (opsional)<input id="at" type="date"'+dis+'></label><label>Nomor WhatsApp<input id="aw" type="tel" inputmode="tel" placeholder="contoh: 0812xxxxxxx"'+dis+'></label><label>Kelompok<select id="ag"'+dis+'><option value="">Otomatis dari blok</option>'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'">'+v+'</option>').join('')+'</select></label></div><div class="s" id="ath" style="margin-bottom:10px">Kosongkan jika penghuni sudah lama: iuran dihitung seperti biasa. Kalau diisi, iuran mulai dihitung dari bulan setelah masuk, jadi tidak ada tunggakan sebelumnya.</div><button class="btn" id="aadd"'+dis+'>Tambah penghuni</button></div><div class="f" style="max-width:none;margin-bottom:14px"><b>📢 Pengumuman (tampil di Statistik)</b><textarea id="inf" rows="2" placeholder="contoh: Iuran paling lambat tanggal 10 setiap bulan"'+dis+'>'+esc(D.info||'')+'</textarea><button class="btn" id="infb"'+dis+'>Simpan pengumuman</button></div><p class="s">Ubah nama penghuni atau blok/rumah di sini, atau tekan Atur iuran untuk mengubah bulan yang sudah dibayar dan memindahkan iuran ke penghuni lain. Perubahan tersimpan otomatis setelah selesai mengetik. Penghuni baru ditambah lewat form di atas.</p><div class="wrap"><table><thead><tr><th>Nama penghuni</th><th>Blok / rumah</th><th>Kelompok</th><th>Status</th><th>Masuk perumahan</th><th>WhatsApp</th><th>Iuran</th><th></th></tr></thead><tbody>'+D.members.map(m=>'<tr><td><input data-i="'+m.id+'" data-f="nama" value="'+esc(m.nama)+'"'+dis+'></td><td><input data-i="'+m.id+'" data-f="blok" value="'+esc(m.blok)+'"'+dis+'></td><td><select data-i="'+m.id+'" data-f="g"'+dis+'>'+Object.entries(GN).map(([k,v])=>'<option value="'+k+'"'+(m.g==k?' selected':'')+'>'+v+'</option>').join('')+'</select></td><td><input data-i="'+m.id+'" data-f="st" placeholder="aktif" value="'+esc(m.st)+'"'+dis+'></td><td><input type="date" data-i="'+m.id+'" data-f="masuk" value="'+esc(m.masuk||'')+'"'+dis+'></td><td><input data-i="'+m.id+'" data-f="wa" placeholder="08xx" value="'+esc(m.wa||'')+'"'+dis+'></td><td><button class="chip" data-ai="'+m.id+'">Atur iuran ('+m.paid.length+')</button></td><td>'+(canW?'<button class="lnk" data-na="'+m.id+'">'+(m.st?'Aktifkan':'Nonaktifkan')+'</button> <button class="lnk" data-d="'+m.id+'">Hapus</button>':'')+'</td></tr>').join('')+'</tbody></table></div>';
  $('#v').innerHTML=h;
- $('#aadd').onclick=()=>{const nama=$('#an').value.trim(),blok=$('#ab').value.trim().toUpperCase(),w=$('#aw').value.trim(),g=$('#ag').value||autoG(blok);
+ $('#at').onchange=()=>{const v=$('#at').value;$('#ath').textContent=v?'Iuran mulai dihitung dari '+lab(startOf(v))+', tidak ada tunggakan sebelum bulan itu.':'Kosongkan jika penghuni sudah lama: iuran dihitung seperti biasa.'};
+ $('#aadd').onclick=()=>{const nama=$('#an').value.trim(),blok=$('#ab').value.trim().toUpperCase(),w=$('#aw').value.trim(),at=$('#at').value,g=$('#ag').value||autoG(blok);
   if(!nama){toast('Isi nama dulu');return}if(!blok){toast('Isi blok rumah dulu');return}if(!g){toast('Pilih kelompok untuk blok ini');return}
   if(D.members.some(m=>m.nama.toLowerCase()==nama.toLowerCase()&&m.blok==blok)&&!confirm('Penghuni dengan nama dan blok yang sama sudah ada. Tetap tambahkan?'))return;
-  const nd=structuredClone(D);nd.members.push({id:'m'+Date.now().toString(36),g,blok,nama,st:'',wa:w,paid:[]});save(nd);toast('Penghuni ditambahkan')};
+  const nd=structuredClone(D);nd.members.push({id:'m'+Date.now().toString(36),g,blok,nama,st:'',wa:w,paid:[],...(at?{masuk:at,mulai:startOf(at)}:{})});save(nd);toast('Penghuni ditambahkan'+(at?'. Iuran mulai '+lab(startOf(at)):''))};
  $('#infb').onclick=()=>{const nd=structuredClone(D);nd.info=$('#inf').value.trim();save(nd);toast('Pengumuman disimpan')};
- document.querySelectorAll('[data-f]').forEach(x=>x.onchange=()=>{const v=x.value.trim();if(x.dataset.f=='nama'&&!v){toast('Nama tidak boleh kosong');render();return}const nd=structuredClone(D),mm=nd.members.find(z=>z.id==x.dataset.i);mm[x.dataset.f]=v;if(x.dataset.f=='nama')(nd.log||[]).forEach(l=>{if(l.id==mm.id)l.nama=v});save(nd);toast('Tersimpan')});
+ document.querySelectorAll('[data-f]').forEach(x=>x.onchange=()=>{const v=x.value.trim();if(x.dataset.f=='nama'&&!v){toast('Nama tidak boleh kosong');render();return}const nd=structuredClone(D),mm=nd.members.find(z=>z.id==x.dataset.i);mm[x.dataset.f]=v;if(x.dataset.f=='masuk'){if(v)mm.mulai=startOf(v);else delete mm.mulai}if(x.dataset.f=='nama')(nd.log||[]).forEach(l=>{if(l.id==mm.id)l.nama=v});save(nd);toast('Tersimpan')});
+ document.querySelectorAll('[data-na]').forEach(x=>x.onclick=()=>{const nd=structuredClone(D),m=nd.members.find(z=>z.id==x.dataset.na);m.st=m.st?'':'nonaktif';save(nd);toast(m.nama+(m.st?' dinonaktifkan':' diaktifkan'))});
  document.querySelectorAll('[data-d]').forEach(x=>x.onclick=()=>{const m=D.members.find(z=>z.id==x.dataset.d);if(!confirm('Hapus '+m.nama+'? Riwayat iuran orang ini ikut terhapus.'))return;const nd=structuredClone(D);nd.members=nd.members.filter(z=>z.id!=m.id);if(aid==m.id)aid='';save(nd)});
  document.querySelectorAll('[data-ai]').forEach(x=>x.onclick=()=>{aid=x.dataset.ai;agt();window.scrollTo(0,0)});
  document.querySelectorAll('[data-mo]').forEach(x=>x.onclick=()=>{const i=+x.dataset.mo,nd=structuredClone(D),m=nd.members.find(z=>z.id==aid);m.paid=m.paid.includes(i)?m.paid.filter(v=>v!=i):[...m.paid,i].sort((a,b)=>a-b);save(nd)});
@@ -402,18 +418,19 @@ async function unduh(){
   }
  }catch(e){toast(e&&e.code=='declined'?'Unduhan dibatalkan':'Gagal mengunduh: '+((e&&e.message)||'error'))}
 }
-function arrears(){const act=D.members.filter(m=>!m.st);return act.map(m=>{const mn=m.paid.length?Math.min(...m.paid):-1;let n=0;if(mn<0)n=CUR+1;else for(let i=mn+1;i<=CUR;i++)if(!m.paid.includes(i))n++;return{m,n,nol:mn<0}}).filter(x=>x.n>0).sort((a,b)=>b.n-a.n)}
+function arrears(){return D.members.filter(isA).map(m=>({m,n:arN(m),nol:!m.paid.length})).filter(x=>x.n>0).sort((a,b)=>b.n-a.n)}
 function tung(){
- const act=D.members.filter(m=>!m.st),belum=act.filter(m=>!m.paid.includes(CUR)),arr=arrears(),tt=arr.reduce((s,x)=>s+x.n,0);
+ const act=D.members.filter(isA),belum=act.filter(m=>!m.paid.includes(CUR)),arr=arrears(),tt=arr.reduce((s,x)=>s+x.n,0);
  const card=(n,v,c)=>'<div class="card" style="--c:'+c+'"><b>'+v+'</b><span>'+n+'</span></div>';
  let h='<div class="cards">'+card('⚠️ Penghuni menunggak',arr.length+' orang','var(--rd)')+card('💸 Total tunggakan',rp(tt*FEE),'#8b5cc4')+card('⏳ Belum bayar '+lab(CUR),belum.length+' orang','#d9a21f')+'</div>';
+ if(user)h+='<div class="panel"><b>📋 Daftar untuk grup WhatsApp</b><p class="s">Pesan berisi nama, blok, jumlah bulan, dan nominal tunggakan.</p><div class="rw"><button class="btn" id="tcp">Salin daftar</button><button class="btn" id="twk">Kirim ke WhatsApp</button></div></div>';
  h+='<div class="panel"><b>Semua penghuni menunggak</b>'+(arr.length?'<div class="wrap" style="margin-top:8px"><table><thead><tr><th class="n">Nama</th><th>Blok</th><th>Bulan menunggak</th><th>Nominal</th>'+(user?'<th></th>':'')+'</tr></thead><tbody>'+arr.map(x=>'<tr><td class="n">'+esc(x.m.nama)+(x.nol?'<span class="tg">belum pernah bayar</span>':'')+'</td><td>'+esc(x.m.blok)+'</td><td><span class="pill">'+x.n+' bln</span></td><td><b>'+rp(x.n*FEE)+'</b></td>'+(user?'<td><a class="wab" target="_blank" rel="noopener" href="'+wa(x)+'">💬 Ingatkan</a></td>':'')+'</tr>').join('')+'</tbody></table></div>':'<p class="s">Tidak ada tunggakan 🎉</p>')+'</div>';
  h+='<div class="panel"><b>Belum bayar '+lab(CUR)+' ('+belum.length+')</b><div class="chips" style="margin-top:8px">'+(belum.map(m=>'<span class="chip">'+esc(m.nama)+' · '+esc(m.blok)+'</span>').join('')||'<span class="s">Semua sudah bayar 🎉</span>')+'</div></div>';
- $('#v').innerHTML=h;
+ $('#v').innerHTML=h;if(user){$('#tcp').onclick=()=>copyTxt(tungMsg());$('#twk').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent(tungMsg()),'_blank')}
 }
 function navUI(){
- const MI=[['stat','📊','Statistik','rekap'],['cek','🔎','Cek Status Saya','rekap'],['iuran','👥','Iuran per orang','rekap'],['tung','⚠️','Monitoring Tunggakan','rekap'],['uang','💳','Keuangan','rekap'],['input','🧾','Input Iuran'],['kas','💸','Pengeluaran & Saldo'],['lap','📣','Laporan WA'],['agt','🏠','Anggota']];
- const bd=(D&&ready&&D.members)?D.members.filter(m=>!m.st&&!m.paid.includes(CUR)).length:0;
+ const MI=[['stat','📊','Statistik','rekap'],['cek','🔎','Cek Status Saya','rekap'],['iuran','👥','Iuran per orang','rekap'],['tung','⚠️','Monitoring Tunggakan','rekap'],['uang','💳','Keuangan','rekap'],['input','🧾','Input Iuran'],['kas','💸','Pengeluaran & Saldo'],['lap','📣','Laporan WA'],['aud','🕘','Riwayat Perubahan'],['agt','🏠','Anggota']];
+ const bd=(D&&ready&&D.members)?D.members.filter(m=>isA(m)&&!m.paid.includes(CUR)).length:0;
  const on=m=>m[3]=='rekap'?(tab=='rekap'&&sub==m[0]):tab==m[0];
  const btn=m=>'<button class="mi'+(on(m)?' on':'')+'" data-k="'+m[0]+'"><span>'+m[1]+'</span>'+m[2]+(m[0]=='tung'&&bd?'<span class="bd">'+bd+'</span>':'')+'</button>';
  const main=MI.filter(m=>m[3]),adm=MI.filter(m=>!m[3]);
@@ -422,7 +439,7 @@ function navUI(){
  $('#nav').innerHTML=h;
  document.querySelectorAll('#nav .mi').forEach(b=>b.onclick=()=>{const k=b.dataset.k,m=MI.find(x=>x[0]==k);if(m&&m[3]){tab='rekap';sub=k}else tab=k;menu(0);render();scrollTo(0,0)});
  const cm=on(MI[0])?MI[0]:MI.find(on);$('#ttl').textContent=tab=='login'?'Login Pengurus':cm?cm[2]:'Iuran Paguyuban Mill';
- $('#rl').textContent=user?'Pengurus':'Pengunjung';$('#out').style.display=user?'':'none';
+ $('#rl').textContent=user?'Pengurus':'Pengunjung';$('#out').style.display=user?'':'none';bkChk();
 }
 function menu(o){$('#sb').classList.toggle('open',!!o);$('#ov').classList.toggle('on',!!o)}
 function theme(t){document.documentElement.dataset.theme=t;document.querySelectorAll('[data-th]').forEach(b=>b.classList.toggle('on',b.dataset.th==t));try{localStorage.setItem('tema',t)}catch(_){}}
@@ -432,16 +449,16 @@ document.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>theme(b.dataset.
 let rng=6,qc='',vw=innerWidth<700?'k':'t';
 const nl=e=>e.nota?' <a href="'+esc(e.nota)+'" target="_blank" rel="noopener" title="Lihat nota">🧾</a>':'';
 const wa=x=>{const n=String(x.m.wa||'').replace(/\D/g,'').replace(/^(620|0)/,'62').replace(/^8/,'628'),t='Halo '+x.m.nama+' ('+x.m.blok+'), mengingatkan iuran Paguyuban Mill Rp 10.000 per bulan. Saat ini tercatat tunggakan '+x.n+' bulan (Rp '+(x.n*FEE).toLocaleString('id-ID')+'). Terima kasih 🙏';return'https://wa.me/'+n+'?text='+encodeURIComponent(t)};
-function arN(m){const mn=m.paid.length?Math.min(...m.paid):-1;if(mn<0)return CUR+1;let n=0;for(let i=mn+1;i<=CUR;i++)if(!m.paid.includes(i))n++;return n}
+function arN(m){if(m.mulai!=null){let k=0;for(let i=m.mulai;i<=CUR;i++)if(!m.paid.includes(i))k++;return k}const mn=m.paid.length?Math.min(...m.paid):-1;if(mn<0)return CUR+1;let n=0;for(let i=mn+1;i<=CUR;i++)if(!m.paid.includes(i))n++;return n}
 function line(R){if(R.length<2)return'';const v=R.map(r=>r[3]),mn=Math.min(0,...v),mx=Math.max(1,...v),H=110,pt=v.map((y,i)=>[Math.round(i/(v.length-1)*600),Math.round(H-5-(y-mn)/(mx-mn)*(H-10))]);return'<div style="margin-top:14px"><small>Saldo kas (Rp '+v[v.length-1].toLocaleString('id-ID')+')</small><svg viewBox="0 0 600 110" preserveAspectRatio="none" style="width:100%;height:110px"><polyline fill="none" stroke="var(--bl)" stroke-width="2.5" vector-effect="non-scaling-stroke" points="'+pt.map(q=>q.join(',')).join(' ')+'"/></svg></div>'}
 function kartu(ms){if(!ms.length)return'<div class="empty">Tidak ada data</div>';const m6=[];for(let i=CUR-5;i<=CUR;i++)m6.push(i);
- return'<div class="g2">'+ms.map(m=>{const n=arN(m),ok=m.paid.includes(CUR);return'<div class="panel"><div class="rw" style="margin:0;justify-content:space-between;gap:8px"><div><b>'+esc(m.nama)+'</b><div class="s">'+esc(m.blok)+(m.st?' · '+esc(m.st):'')+' · '+rp(m.paid.length*FEE)+'</div></div><span class="pill'+(ok?' ok2':'')+'">'+(ok?'Lunas':(n?'Menunggak '+n+' bln':'Belum bayar'))+'</span></div><div class="dots">'+m6.map(i=>'<span class="d'+(m.paid.includes(i)?' on':'')+'" title="'+lab(i)+'">'+(m.paid.includes(i)?'✓':'')+'<small>'+lab(i).slice(0,3)+'</small></span>').join('')+'</div></div>'}).join('')+'</div>'}
+ return'<div class="g2">'+ms.map(m=>{const n=arN(m),ok=m.paid.includes(CUR);return'<div class="panel"><div class="rw" style="margin:0;justify-content:space-between;gap:8px"><div><b>'+esc(m.nama)+'</b><div class="s">'+esc(m.blok)+(m.st?' · '+esc(m.st):'')+' · '+rp(m.paid.length*FEE)+'</div></div><span class="pill'+(ok?' ok2':'')+'">'+(ok?'Lunas':(n?'Menunggak '+n+' bln':(m.mulai!=null&&m.mulai>CUR?'Mulai '+lab(m.mulai):'Belum bayar')))+'</span></div><div class="dots">'+m6.map(i=>'<span class="d'+(m.paid.includes(i)?' on':'')+'" title="'+lab(i)+'">'+(m.paid.includes(i)?'✓':'')+'<small>'+lab(i).slice(0,3)+'</small></span>').join('')+'</div></div>'}).join('')+'</div>'}
 function cek(){
  $('#v').innerHTML='<div class="panel"><b>🔎 Cek status iuran</b><p class="s">Ketik nama atau blok rumah, lalu lihat status iuranmu.</p><input id="qc" class="big" placeholder="contoh: Budi atau A1" value="'+esc(qc)+'"></div><div id="cr"></div>';
  const go=()=>{const t=qc.trim().toLowerCase();if(!t){$('#cr').innerHTML='';return}
   const r=t.length<2?[]:D.members.filter(m=>(m.nama+' '+m.blok).toLowerCase().includes(t)).slice(0,8);
   $('#cr').innerHTML=r.length?r.map(m=>{const n=arN(m),ok=m.paid.includes(CUR),last=m.paid.length?Math.max(...m.paid):-1;
-   return'<div class="panel"><div class="rw" style="margin:0;justify-content:space-between"><div><b>'+esc(m.nama)+'</b><div class="s">'+esc(m.blok)+'</div></div><span class="pill'+(ok?' ok2':'')+'">'+(ok?'Lunas '+lab(CUR):'Belum bayar '+lab(CUR))+'</span></div><div class="cards" style="margin:12px 0 0"><div class="card"><b>'+(last>=0?lab(last):'-')+'</b><span>Dibayar sampai</span></div><div class="card" style="--c:'+(n?'var(--rd)':'var(--ac)')+'"><b>'+(n?n+' bulan':'Tidak ada')+'</b><span>Tunggakan'+(n?' · '+rp(n*FEE):'')+'</span></div><div class="card" style="--c:var(--bl)"><b>'+rp(m.paid.length*FEE)+'</b><span>Total iuran dibayar</span></div></div></div>'}).join(''):'<div class="empty">Tidak ditemukan. Coba ketik nama atau blok lain.</div>'};
+   return'<div class="panel"><div class="rw" style="margin:0;justify-content:space-between"><div><b>'+esc(m.nama)+'</b><div class="s">'+esc(m.blok)+'</div></div><span class="pill'+(ok?' ok2':'')+'">'+(ok?'Lunas '+lab(CUR):(m.mulai!=null&&m.mulai>CUR?'Mulai iuran '+lab(m.mulai):'Belum bayar '+lab(CUR)))+'</span></div><div class="cards" style="margin:12px 0 0"><div class="card"><b>'+(last>=0?lab(last):'-')+'</b><span>Dibayar sampai</span></div><div class="card" style="--c:'+(n?'var(--rd)':'var(--ac)')+'"><b>'+(n?n+' bulan':'Tidak ada')+'</b><span>Tunggakan'+(n?' · '+rp(n*FEE):'')+'</span></div><div class="card" style="--c:var(--bl)"><b>'+rp(m.paid.length*FEE)+'</b><span>Total iuran dibayar</span></div></div></div>'}).join(''):'<div class="empty">Tidak ditemukan. Coba ketik nama atau blok lain.</div>'};
  const qi=$('#qc');qi.oninput=()=>{qc=qi.value;go()};go();
 }
 if('serviceWorker' in navigator&&/^https?:/.test(location.protocol))addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
@@ -449,23 +466,61 @@ const autoG=b=>{b=String(b).trim().toUpperCase();return /^S/.test(b)?'staf':/^[A
 const MNF=['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'],labF=i=>{const k=9+i;return MNF[k%12]+' '+(2025+Math.floor(k/12))},nf=n=>n.toLocaleString('id-ID');
 let lm=null;
 function lapMsg(i){
- const r=sal().find(x=>x[4]==i)||[0,0,0,0,i],awal=r[3]-r[1]+r[2],E=ex().filter(e=>mi(e.tgl)==i),by=new Map();
+ const r=sal().find(x=>x[4]==i)||[0,0,0,0,i],awal0=r[3]-r[1]+r[2],awal=lsw!==''?+lsw:awal0,sisa=awal+r[1]-r[2],E=ex().filter(e=>mi(e.tgl)==i),by=new Map();
  (D.log||[]).filter(l=>ti(l.t)==i).forEach(l=>{const e=by.get(l.id)||{nama:((D.members.find(m=>m.id==l.id)||{}).nama)||l.nama,v:0};e.v+=l.total;by.set(l.id,e)});
  const L=[...by.values()],kf=v=>v%1000==0?(v/1000)+'k':nf(v),B=labF(i).toUpperCase();
  let t='*Info dana iuran paguyuban masuk bulan '+B+' :*\n'+(L.length?L.map((x,n)=>(n+1)+'. '+x.nama+' '+kf(x.v)).join('\n'):(r[1]>0?'(rincian per nama bulan ini tidak tersedia)':'(belum ada iuran masuk)'))+'\n\nYg namanya belum tercatat tapi sudah bayar mohon dikoreksi 🙏\n';
  if((D.rek||'').trim())t+='\nBayar bisa via transfer bank / dana\n\n'+D.rek.trim()+'\n';
- t+='\n*Pengeluaran :*\n'+(E.length?E.map((e,n)=>(n+1)+'. Rp '+nf(e.total)+' '+e.item).join('\n'):'Belum ada pengeluaran')+'\n\nNote :\nUpdate Rekap Saldo paguyuban bulan '+B+' :\n\nSaldo awal : '+nf(awal)+'\nDana masuk : '+nf(r[1])+' ('+L.length+')\nDana keluar : '+nf(r[2])+' ('+E.length+')\n\n*SISA SALDO : Rp. '+nf(r[3])+'*';
+ t+='\n*Pengeluaran :*\n'+(E.length?E.map((e,n)=>(n+1)+'. Rp '+nf(e.total)+' '+e.item).join('\n'):'Belum ada pengeluaran')+'\n\nNote :\nUpdate Rekap Saldo paguyuban bulan '+B+' :\n\nSaldo awal : '+nf(awal)+'\nDana masuk : '+nf(r[1])+' ('+L.length+')\nDana keluar : '+nf(r[2])+' ('+E.length+')\n\n*SISA SALDO : Rp. '+nf(sisa)+'*';
  return t}
 function lap(){
  const hl=i=>(D.log||[]).some(l=>ti(l.t)==i),mxl=Math.max(CUR,...(D.log||[]).map(l=>ti(l.t)));
  if(lm===null||lm>mxl)lm=hl(CUR)?CUR:Math.max(0,...(D.log||[]).map(l=>ti(l.t)));
- $('#v').innerHTML='<div class="panel"><b>📣 Laporan keuangan untuk grup WhatsApp</b><p class="s">Pilih bulan, cek pesannya, lalu salin atau kirim ke WhatsApp.</p><label>Bulan laporan<select id="lm" class="big">'+Array.from({length:mxl+1},(_,k)=>mxl-k).map(i=>'<option value="'+i+'"'+(i==lm?' selected':'')+'>'+labF(i)+'</option>').join('')+'</select></label></div>'+
+ $('#v').innerHTML='<div class="panel"><b>📣 Laporan keuangan untuk grup WhatsApp</b><p class="s">Pilih bulan, cek pesannya, lalu salin atau kirim ke WhatsApp.</p><label>Bulan laporan<select id="lm" class="big">'+Array.from({length:mxl+1},(_,k)=>mxl-k).map(i=>'<option value="'+i+'"'+(i==lm?' selected':'')+'>'+labF(i)+'</option>').join('')+'</select></label><label style="display:block;margin-top:10px">Saldo awal manual (opsional)<input id="sw" class="big" type="number" inputmode="numeric" placeholder="kosongkan = dihitung otomatis" value="'+esc(lsw)+'"></label></div>'+
  '<div class="panel"><b>Info rekening / cara bayar</b><p class="s">Diisi sekali, tersimpan, dan ikut di setiap laporan. Hanya pengurus yang bisa melihatnya.</p><textarea id="rk" rows="6" placeholder="contoh:\nNote :\nNAMA PEMILIK\nBank Mandiri\n1234567890\n\nDana : 0812xxxxxxx">'+esc(D.rek||'')+'</textarea><button class="btn" id="rkb" style="margin-top:8px">Simpan info rekening</button></div>'+
- '<div class="panel"><b>Pratinjau pesan</b><p class="s">Boleh diedit langsung sebelum disalin. Kalau mengganti bulan, pesan dibuat ulang.</p><textarea id="pv" rows="20"></textarea><div class="rw"><button class="btn" id="cp">📋 Salin pesan</button><button class="btn" id="wk">💬 Kirim ke WhatsApp</button></div><p class="s">Tombol WhatsApp membuka WhatsApp, lalu kamu pilih grupnya sendiri. Kalau pesan sangat panjang, pakai Salin pesan lalu tempel di grup.</p></div>';
+ '<div class="panel"><b>Pratinjau pesan</b><p class="s">Boleh diedit langsung sebelum disalin. Kalau mengganti bulan, pesan dibuat ulang.</p><textarea id="pv" rows="20"></textarea><div class="rw"><button class="btn" id="cp">📋 Salin pesan</button><button class="btn" id="wk">💬 Kirim ke WhatsApp</button><button class="btn" id="pr">🖨️ Cetak / PDF</button></div><p class="s">Tombol WhatsApp membuka WhatsApp, lalu kamu pilih grupnya sendiri. Kalau pesan sangat panjang, pakai Salin pesan lalu tempel di grup.</p></div>';
  const gen=()=>{$('#pv').value=lapMsg(lm)};gen();
- $('#lm').onchange=()=>{lm=+$('#lm').value;gen()};
+ $('#lm').onchange=()=>{lm=+$('#lm').value;gen()};$('#sw').oninput=()=>{lsw=$('#sw').value;gen()};
  $('#rkb').onclick=()=>{const nd=structuredClone(D);nd.rek=$('#rk').value.trim();save(nd);toast('Info rekening disimpan')};
+ $('#pr').onclick=()=>{let p=$('#prt');if(!p){p=document.createElement('div');p.id='prt';document.body.appendChild(p)}p.innerHTML='<pre>'+esc($('#pv').value).replace(/\*(.+?)\*/g,'<b>$1</b>')+'</pre>';print()};
  $('#cp').onclick=async()=>{const a=$('#pv');try{await navigator.clipboard.writeText(a.value);toast('Pesan disalin, tempel di grup WhatsApp')}catch(_){a.select();document.execCommand('copy');toast('Pesan disalin')}};
  $('#wk').onclick=()=>window.open('https://wa.me/?text='+encodeURIComponent($('#pv').value),'_blank');
 }
+let srt='',dtv='',lsw='',prevD=null,udT=null;
+const KAT=['Kebersihan','Keamanan','Perbaikan','Listrik & air','Konsumsi','Lainnya'];
+const katOpt=v=>'<option value="">–</option>'+KAT.map(k=>'<option'+(k==v?' selected':'')+'>'+esc(k)+'</option>').join('');
+const katCell=e=>canW?'<select data-ek="'+e.t+'">'+katOpt(e.kat||'')+'</select>':esc(e.kat||'-');
+const tdy=()=>new Date(now-now.getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const tsOf=d=>{if(!d)return Date.now();const[y,m,dd]=d.split('-').map(Number),n=new Date();return new Date(y,m-1,dd,n.getHours(),n.getMinutes(),n.getSeconds(),n.getMilliseconds()).getTime()};
+function katPanel(E){const kt={};E.forEach(e=>{const k=e.kat||'Belum dikategorikan';kt[k]=(kt[k]||0)+e.total});const L=Object.entries(kt).sort((a,b)=>b[1]-a[1]);if(!L.length)return'';
+ return'<div class="panel"><b>Pengeluaran per kategori</b>'+L.map(t=>'<div class="hb"><span>'+esc(t[0])+'</span><div class="tr"><i style="width:'+t[1]/L[0][1]*100+'%"></i></div><b>'+rp(t[1])+'</b></div>').join('')+'<p class="s">Kategori diatur di tab Pengeluaran &amp; Saldo.</p></div>'}
+const tungMsg=()=>{const a=arrears();return'*Daftar tunggakan iuran paguyuban per '+labF(CUR)+'*\n'+(a.length?a.map((x,n)=>(n+1)+'. '+x.m.nama+' ('+x.m.blok+') - '+x.n+' bln (Rp '+nf(x.n*FEE)+')').join('\n'):'Tidak ada tunggakan 🎉')+'\n\nTotal tunggakan: Rp '+nf(a.reduce((s,x)=>s+x.n,0)*FEE)+'\nMohon segera dilunasi. Terima kasih 🙏'};
+async function copyTxt(t){try{await navigator.clipboard.writeText(t);toast('Disalin, tempel di grup WhatsApp')}catch(_){const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();document.execCommand('copy');a.remove();toast('Disalin')}}
+function bkChk(){const e=$('#bn');if(!e)return;if(!user||!D){e.style.display='none';return}let t=0;try{t=+localStorage.getItem('bk')||0}catch(_){}const d=Math.floor((Date.now()-t)/864e5);if(t&&d<30){e.style.display='none';return}
+ e.innerHTML='💾 '+(t?'Cadangan terakhir diunduh '+d+' hari lalu.':'Belum pernah mengunduh cadangan di perangkat ini.')+' <button class="chip" id="bn1">Unduh cadangan</button>';e.style.display='block';$('#bn1').onclick=()=>$('#bk').click()}
+function showUd(){const b=$('#ud');if(!prevD||!b)return;b.style.display='block';clearTimeout(udT);udT=setTimeout(()=>b.style.display='none',9000)}
+$('#ud').onclick=()=>{const p=prevD;if(!p)return;$('#ud').style.display='none';prevD=null;save(p);toast('Perubahan terakhir diurungkan')};
+function audOf(o,n){
+ const A=(o.audit||[]).slice(),st=A.length,t=Date.now(),u=user?user.email:'-',add=x=>A.push({t,u,x});
+ const om=new Map((o.members||[]).map(m=>[m.id,m])),nm=new Map((n.members||[]).map(m=>[m.id,m])),lg=new Set((o.log||[]).map(l=>l.t)),ng=new Set((n.log||[]).map(l=>l.t)),lid=new Set();
+ (n.log||[]).filter(l=>!lg.has(l.t)).forEach(l=>{lid.add(l.id);add('Input iuran '+l.nama+' '+rp(l.total))});
+ (o.log||[]).filter(l=>!ng.has(l.t)).forEach(l=>{lid.add(l.id);add('Batalkan input '+l.nama+' '+rp(l.total))});
+ nm.forEach((m,id)=>{const p=om.get(id);if(!p){add('Tambah penghuni '+m.nama+' ('+m.blok+')');return}
+  [['nama','nama'],['blok','blok'],['g','kelompok'],['st','status'],['masuk','tanggal masuk']].forEach(([k,lb])=>{if((p[k]||'')!==(m[k]||''))add('Ubah '+lb+' '+p.nama+': "'+(p[k]||'-')+'" → "'+(m[k]||'-')+'"')});
+  if((p.wa||'')!==(m.wa||''))add('Ubah nomor WhatsApp '+m.nama);
+  if(p.paid.length!==m.paid.length&&!lid.has(id))add('Ubah iuran '+m.nama+' ('+p.paid.length+' → '+m.paid.length+' bulan)')});
+ om.forEach((m,id)=>{if(!nm.has(id))add('Hapus penghuni '+m.nama)});
+ const oe=new Set((o.exp||[]).map(e=>e.t)),ne=new Set((n.exp||[]).map(e=>e.t));
+ (n.exp||[]).filter(e=>!oe.has(e.t)).forEach(e=>add('Tambah pengeluaran '+e.item+' '+rp(e.total)));
+ (o.exp||[]).filter(e=>!ne.has(e.t)).forEach(e=>add('Hapus pengeluaran '+e.item+' '+rp(e.total)));
+ if((o.info||'')!==(n.info||''))add('Ubah pengumuman');if((o.rek||'')!==(n.rek||''))add('Ubah info rekening');if((o.awal||0)!==(n.awal||0))add('Ubah saldo awal');
+ if(A.length-st>30){const c=A.length-st;A.length=st;add('Perubahan massal ('+c+' perubahan, misalnya impor cadangan)')}
+ return A.slice(-300)}
+function aud(){const A=(D.audit||[]).slice().reverse().slice(0,150);
+ $('#v').innerHTML='<div class="panel"><b>🕘 Riwayat perubahan</b><p class="s">Siapa mengubah apa dan kapan (150 terakhir). Perubahan sebelum fitur ini dipasang tidak tercatat.</p>'+(A.length?'<div class="wrap"><table><thead><tr><th class="n">Waktu</th><th>Oleh</th><th>Perubahan</th></tr></thead><tbody>'+A.map(a=>'<tr><td class="n">'+new Date(a.t).toLocaleString('id-ID',{dateStyle:'short',timeStyle:'short'})+'</td><td>'+esc(a.u||'-')+'</td><td style="text-align:left;white-space:normal">'+esc(a.x)+'</td></tr>').join('')+'</tbody></table></div>':'<div class="empty">Belum ada perubahan tercatat.</div>')+'</div>'}
+function cu(){document.querySelectorAll('.cards .card b').forEach(b=>{const t=b.textContent,m=t.match(/[\d.]+/);if(!m)return;const n=+m[0].replace(/\./g,'');if(!(n>=10))return;const pre=t.slice(0,m.index),suf=t.slice(m.index+m[0].length),t0=performance.now(),f=x=>{const p=Math.min(1,(x-t0)/700);b.textContent=pre+Math.round(n*(1-Math.pow(1-p,3))).toLocaleString('id-ID')+suf;if(p<1)requestAnimationFrame(f)};requestAnimationFrame(f)})}
+{let b=false;try{b=localStorage.getItem('big')=='1'}catch(_){}const ap=v=>{document.documentElement.classList.toggle('big',v);$('#bf').classList.toggle('on',v);try{localStorage.setItem('big',v?'1':'0')}catch(_){}};ap(b);$('#bf').onclick=()=>ap(!document.documentElement.classList.contains('big'))}
+function isA(m){return !m.st&&(m.mulai==null||m.mulai<=CUR)}
+function bil(m,i){return m.mulai==null||i>=m.mulai}
+function startOf(d){const[y,m]=d.split('-').map(Number);return Math.max(0,(y-2025)*12+m-10+1)}
 </script></body></html>
